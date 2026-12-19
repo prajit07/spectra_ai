@@ -42,7 +42,7 @@ flowchart TD
     D --> T["Threat intelligence agent"]
 
     W --> V["Tamper-evident evidence vault"]
-    E --> G["TraceX / igraph correlation"]
+    E --> G["TraceX-compatible Python correlation"]
     P --> G
     T --> G
     D --> G
@@ -81,7 +81,7 @@ TraceX, formerly MuleX, is the inspiration for the graph intelligence foundation
 - Cross-complaint entity resolution and deduplication.
 - Shared payment identifier discovery.
 - Look-alike domain and infrastructure correlation.
-- Connected-component and community analysis using igraph.
+- Connected-component and strongly connected group analysis using the Python standard library.
 - Historical relationship tracking with timestamps and provenance.
 
 Shared infrastructure, such as a CDN, common hosting provider or certificate, does not by itself demonstrate common ownership or fraud. Graph relationships are investigative leads that require verification.
@@ -183,7 +183,7 @@ The planned consolidated record includes complaint ID, indicators, final URL, we
 | Complaint processing | Pandas, spaCy, RapidFuzz |
 | Controlled browsing | Playwright in an isolated browser environment |
 | Domain intelligence | RDAP, dnspython, authorized intelligence connectors |
-| Graph intelligence | TraceX / python-igraph |
+| Graph intelligence | TraceX-compatible Python graph engine |
 | Payment and OCR | OpenCV, PaddleOCR, QR decoder |
 | Local evidence scanning | ClamAV, YARA |
 | Evidence integrity | SHA-256, Ed25519 signed manifests |
@@ -227,7 +227,7 @@ python -m spectra.transaction_graph examples/synthetic_case.json --account DEMO-
 python -m unittest discover -s tests -v
 ```
 
-See the [module documentation](spectra/transaction_graph/README.md) for the MuleX data adapter, optional igraph acceleration, API mounting and limitations. The remaining platform components are planned.
+See the [module documentation](spectra/transaction_graph/README.md) for the MuleX data adapter, the dependency-free graph engine, API mounting and limitations. The remaining platform components are planned.
 
 ---
 

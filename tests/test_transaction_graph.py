@@ -107,12 +107,16 @@ class TransactionTests(unittest.TestCase):
                  tx("4","C","D",3),tx("5","D","E",4)])
         self.assertEqual(g.trace("A")["unique_transfer_totals_minor"]["INR"],50000)
 
-    @unittest.skipUnless(find_spec("igraph"),"optional igraph dependency not installed")
-    def test_igraph_parity(self):
-        rows=[tx("1","A","B",0),tx("2","B","A",1),tx("3","C","D",2)]
-        a,b=graph(rows,backend="python"),graph(rows,backend="igraph")
-        self.assertEqual(a.components(),b.components())
-        self.assertEqual(a.circular_flow_candidates(),b.circular_flow_candidates())
+    def test_python_is_only_backend(self):
+        rows = [tx("1","A","B",0), tx("2","B","A",1)]
+        default = graph(rows)
+        explicit = graph(rows, backend="python")
+        self.assertEqual(default.backend, "python")
+        self.assertEqual(default.components(), explicit.components())
+        self.assertEqual(default.circular_flow_candidates(), [["A","B"]])
+        self.assertEqual(graph(rows, backend="auto").backend, "python")
+        with self.assertRaises(ValueError):
+            graph(rows, backend="unsupported")
 
     @unittest.skipUnless(find_spec("fastapi") and find_spec("httpx"),"optional API dependencies not installed")
     def test_api(self):

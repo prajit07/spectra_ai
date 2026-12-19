@@ -9,17 +9,12 @@ From the repository root, with Python 3.11+:
     python -m spectra.transaction_graph examples/synthetic_case.json --account DEMO-A --backend python
     python -m unittest discover -s tests -v
 
-For accelerated connected-component and strongly-connected-component analysis:
-
-    python -m pip install -e '.[graph]'
-    python -m spectra.transaction_graph examples/synthetic_case.json --account DEMO-A --backend igraph
-
 For optional API tests:
 
     python -m pip install -e '.[api,test]'
     python -m unittest discover -s tests -v
 
-The CLI is operational using only the standard library; igraph is optional. Backend auto-selection prefers igraph if present. The Python fallback and API were exercised with synthetic records. The igraph parity test requires the optional dependency.
+The transaction graph engine and CLI use only the Python standard library. The API is optional. The explicit CLI option --backend python remains supported; auto is a compatibility alias for the same engine.
 
 ## Input contract
 

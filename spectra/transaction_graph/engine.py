@@ -35,9 +35,9 @@ def node_id(kind: str, value: str) -> str:
 class TransactionGraph:
     """One graph per authorized case; no global mutable state or external requests."""
 
-    def __init__(self, data: CaseData, *, backend: str = "auto", limits: Limits | None = None):
-        if backend not in {"auto", "igraph", "python"}:
-            raise ValueError("backend must be auto, igraph or python")
+    def __init__(self, data: CaseData, *, backend: str = "python", limits: Limits | None = None):
+        if backend not in {"auto", "python"}:
+            raise ValueError("backend must be python or auto (alias for python)")
         self.data, self.limits = data, limits or Limits()
         self.transactions = tuple(sorted((t for t in data.transactions if t.status == "COMPLETED"),
                                          key=lambda t: (t.timestamp, t.id)))
@@ -49,75 +49,57 @@ class TransactionGraph:
             self.outgoing[t.sender].append(t)
             self.incoming[t.receiver].append(t)
         self.backend = "python"
-        self._ig = None
-        if backend != "python":
-            try:
-                import igraph as ig
-            except ImportError:
-                if backend == "igraph":
-                    raise RuntimeError("install the igraph optional dependency") from None
-            else:
-                index = {name: i for i, name in enumerate(self.accounts)}
-                self._ig = ig.Graph(n=len(index), edges=[(index[t.sender], index[t.receiver]) for t in self.transactions], directed=True)
-                self._ig.vs["name"] = self.accounts
-                self.backend = "igraph"
 
     def components(self) -> list[list[str]]:
         """Weakly connected components of completed money transfers only."""
-        if self._ig is not None:
-            groups = [[self.accounts[i] for i in group] for group in self._ig.connected_components(mode="weak")]
-        else:
-            visited, groups = set(), []
-            for root in self.accounts:
-                if root in visited:
-                    continue
-                group, queue = [], deque([root])
-                visited.add(root)
-                while queue:
-                    a = queue.popleft()
-                    group.append(a)
-                    for b in [t.receiver for t in self.outgoing[a]] + [t.sender for t in self.incoming[a]]:
-                        if b not in visited:
-                            visited.add(b)
-                            queue.append(b)
-                groups.append(group)
+        visited, groups = set(), []
+        for root in self.accounts:
+            if root in visited:
+                continue
+            group, queue = [], deque([root])
+            visited.add(root)
+            while queue:
+                a = queue.popleft()
+                group.append(a)
+                for b in [t.receiver for t in self.outgoing[a]] + [t.sender for t in self.incoming[a]]:
+                    if b not in visited:
+                        visited.add(b)
+                        queue.append(b)
+            groups.append(group)
         return sorted((sorted(g) for g in groups), key=lambda g: (-len(g), g))
 
     def circular_flow_candidates(self) -> list[list[str]]:
         """Strongly connected account groups: structural cycles, not proof of circular money flow."""
-        if self._ig is not None:
-            groups = [[self.accounts[i] for i in g] for g in self._ig.connected_components(mode="strong")]
-        else:
-            # Iterative two-pass SCC algorithm avoids Python recursion limits.
-            visited, finished = set(), []
-            for root in self.accounts:
-                if root in visited:
-                    continue
-                visited.add(root)
-                stack = [(root, iter(self.outgoing[root]))]
-                while stack:
-                    node, edges = stack[-1]
-                    tx = next(edges, None)
-                    if tx is None:
-                        finished.append(node)
-                        stack.pop()
-                    elif tx.receiver not in visited:
-                        visited.add(tx.receiver)
-                        stack.append((tx.receiver, iter(self.outgoing[tx.receiver])))
-            visited, groups = set(), []
-            for root in reversed(finished):
-                if root in visited:
-                    continue
-                group, stack = [], [root]
-                visited.add(root)
-                while stack:
-                    node = stack.pop()
-                    group.append(node)
-                    for tx in self.incoming[node]:
-                        if tx.sender not in visited:
-                            visited.add(tx.sender)
-                            stack.append(tx.sender)
-                groups.append(group)
+        # Iterative two-pass SCC algorithm avoids Python recursion limits.
+        visited, finished = set(), []
+        for root in self.accounts:
+            if root in visited:
+                continue
+            visited.add(root)
+            stack = [(root, iter(self.outgoing[root]))]
+            while stack:
+                node, edges = stack[-1]
+                tx = next(edges, None)
+                if tx is None:
+                    finished.append(node)
+                    stack.pop()
+                elif tx.receiver not in visited:
+                    visited.add(tx.receiver)
+                    stack.append((tx.receiver, iter(self.outgoing[tx.receiver])))
+        visited, groups = set(), []
+        for root in reversed(finished):
+            if root in visited:
+                continue
+            group, stack = [], [root]
+            visited.add(root)
+            while stack:
+                node = stack.pop()
+                group.append(node)
+                for tx in self.incoming[node]:
+                    if tx.sender not in visited:
+                        visited.add(tx.sender)
+                        stack.append(tx.sender)
+            groups.append(group)
         self_loops = {t.sender for t in self.transactions if t.sender == t.receiver}
         return sorted((sorted(g) for g in groups if len(g) > 1 or g[0] in self_loops),
                       key=lambda g: (-len(g), g))

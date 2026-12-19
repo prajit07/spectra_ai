@@ -11,7 +11,7 @@ def main():
     parser.add_argument("--account")
     parser.add_argument("--direction", choices=["outbound", "inbound"], default="outbound")
     parser.add_argument("--depth", type=int, default=4)
-    parser.add_argument("--backend", choices=["auto", "python", "igraph"], default="auto")
+    parser.add_argument("--backend", choices=["python", "auto"], default="python")
     args = parser.parse_args()
     try:
         if args.input.stat().st_size > 32 * 1024 * 1024:
