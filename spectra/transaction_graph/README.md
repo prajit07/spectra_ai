@@ -59,6 +59,10 @@ Only use assume_utc=True when the data steward has confirmed naïve timestamps a
 
 Map complaint linked_account_id and complaint_id to a complaint indicator; map UPI account_id and vpa_handle to an authorized UPI indicator; authorized account/device or phone relationships to device/phone indicators. Include source references. Map confirmed joined account identifiers using the same stable pseudonyms used by transactions. Do not ingest customer names, national IDs, addresses or balances unnecessarily.
 
+## Capacity
+
+The included regression suite covers exactly 100,000 transactions, 100,001 accounts in a connected chain, a separate indicator record, CSV boundary handling and API input validation. Large graph outputs can be expensive to render; the frontend should request or display selected subgraphs rather than draw every edge at once.
+
 ## Analysis outputs
 
 - Directed transfer multigraph preserving parallel edges and exact monetary values.
@@ -86,4 +90,4 @@ The router is not an authorization boundary. Before using real records, a host m
 
 ## Known limits
 
-The module consumes supplied data; it cannot derive transactions from a webpage or validate actual beneficiary ownership. It does not yet implement durable graph persistence, production identity resolution, transaction-level fund allocation, AML model training, or the full SPECTRA AI evidence vault. The default analysis is bounded and deterministic; the maximum input record count is 50,000 and paths are bounded by explicit limits. No benchmark or production accuracy claim is made.
+The module consumes supplied data; it cannot derive transactions from a webpage or validate actual beneficiary ownership. It does not yet implement durable graph persistence, production identity resolution, transaction-level fund allocation, AML model training, or the full SPECTRA AI evidence vault. The analysis is bounded and deterministic. Each case accepts up to **100,000 transaction input rows** and separately up to **50,000 indicator rows** (before deduplication). Larger inputs are rejected rather than silently truncated. The JSON CLI has a 128 MiB input file limit; API hosts must configure request size, concurrency and memory limits appropriate to their deployment. Path exploration remains separately bounded by the configured depth, path and expansion limits. Synthetic capacity tests are not production throughput or accuracy guarantees.

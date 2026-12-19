@@ -1,6 +1,7 @@
 """Local JSON analysis CLI; writes to stdout for the calling investigator."""
 import argparse
 import json
+import sys
 from pathlib import Path
 from . import CaseData, Limits, TransactionGraph
 
@@ -14,15 +15,16 @@ def main():
     parser.add_argument("--backend", choices=["python", "auto"], default="python")
     args = parser.parse_args()
     try:
-        if args.input.stat().st_size > 32 * 1024 * 1024:
-            raise ValueError("input exceeds 32 MiB")
+        if args.input.stat().st_size > 128 * 1024 * 1024:
+            raise ValueError("input exceeds 128 MiB")
         data = CaseData.from_dict(json.loads(args.input.read_text(encoding="utf-8")))
         graph = TransactionGraph(data, backend=args.backend, limits=Limits(max_depth=args.depth))
         output = {"graph": graph.cytoscape(), "components": graph.components(), "circular_flow_candidates": graph.circular_flow_candidates(), "shared_indicators": graph.shared_indicators()}
         if args.account:
             output["profile"] = graph.account_profile(args.account)
             output["trace"] = graph.trace(args.account, direction=args.direction)
-        print(json.dumps(output, indent=2))
+        json.dump(output, sys.stdout, indent=2)
+        sys.stdout.write("\n")
     except (ValueError, TypeError, OSError, RuntimeError) as exc:
         parser.exit(2, f"Analysis failed: {type(exc).__name__}. Check the input contract and backend.\n")
 

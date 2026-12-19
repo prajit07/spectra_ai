@@ -5,7 +5,7 @@ from pathlib import Path
 from importlib.util import find_spec
 
 from spectra.transaction_graph import CaseData, TransactionGraph, Limits, read_transaction_csv
-from spectra.transaction_graph.models import minor_units
+from spectra.transaction_graph.models import minor_units, MAX_TRANSACTIONS, MAX_INDICATORS
 
 
 def tx(id, sender, receiver, minute, amount="100.00", currency="INR", status="COMPLETED"):
@@ -117,6 +117,50 @@ class TransactionTests(unittest.TestCase):
         self.assertEqual(graph(rows, backend="auto").backend, "python")
         with self.assertRaises(ValueError):
             graph(rows, backend="unsupported")
+
+    def test_100000_transactions_with_indicators(self):
+        # Long chain exercises the iterative graph routines, not recursion.
+        records = [tx(str(i), f"A{i}", f"A{i+1}", i % 60) for i in range(MAX_TRANSACTIONS)]
+        indicators = [{"account_id":"A0", "kind":"complaint", "value":"DEMO-1", "source_ref":"synthetic"}]
+        g = graph(records, indicators)
+        self.assertEqual(len(g.transactions), 100000)
+        self.assertEqual(len(g.components()[0]), 100001)
+        self.assertEqual(g.circular_flow_candidates(), [])
+        summary = g.cytoscape()["summary"]
+        self.assertEqual(summary["completed_transfers"], 100000)
+        self.assertEqual(summary["edges"], 100001)
+        self.assertEqual(summary["nodes"], 100002)
+        self.assertEqual(g.account_profile("A0")["outbound_count"], 1)
+        with self.assertRaisesRegex(ValueError, "transaction limit"):
+            graph(records + [records[0]], indicators)
+
+    def test_100000_csv_rows_and_over_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "large.csv"
+            with path.open("w", encoding="utf-8") as file:
+                file.write("transaction_id,sender_account_id,receiver_account_id,amount,timestamp,channel,status\n")
+                for i in range(MAX_TRANSACTIONS):
+                    file.write(f"T{i},A,B,1.00,2026-01-01T10:00:00Z,UPI,COMPLETED\n")
+            self.assertEqual(len(read_transaction_csv(path, source_ref="synthetic", currency="INR")), 100000)
+            with path.open("a", encoding="utf-8") as file:
+                file.write("EXTRA,A,B,1.00,2026-01-01T10:00:00Z,UPI,COMPLETED\n")
+            with self.assertRaisesRegex(ValueError, "CSV record limit"):
+                read_transaction_csv(path, source_ref="synthetic", currency="INR")
+
+    def test_separate_indicator_limit(self):
+        row = {"account_id": "A", "kind": "complaint", "value": "DEMO", "source_ref": "synthetic"}
+        with self.assertRaisesRegex(ValueError, "indicator limit"):
+            graph([], [row] * (MAX_INDICATORS + 1))
+
+    @unittest.skipUnless(find_spec("fastapi"), "optional API dependency not installed")
+    def test_api_100000_transaction_validation(self):
+        from pydantic import ValidationError
+        from spectra.transaction_graph.api import AnalysisRequest
+        row = tx("1", "A", "B", 0)
+        request = AnalysisRequest(case_id="SYNTHETIC", transactions=[row] * MAX_TRANSACTIONS)
+        self.assertEqual(len(request.transactions), 100000)
+        with self.assertRaises(ValidationError):
+            AnalysisRequest(case_id="SYNTHETIC", transactions=[row] * (MAX_TRANSACTIONS + 1))
 
     @unittest.skipUnless(find_spec("fastapi") and find_spec("httpx"),"optional API dependencies not installed")
     def test_api(self):

@@ -86,6 +86,8 @@ The SPECTRA AI [transaction graph module](spectra/transaction_graph/README.md) p
 
 Shared infrastructure, such as a CDN, common hosting provider or certificate, does not by itself demonstrate common ownership or fraud. Graph relationships are investigative leads that require verification.
 
+The transaction graph accepts **up to 100,000 transaction rows per case**, plus a separate allowance of 50,000 evidence indicators. See the module documentation for input size and bounded traversal limits.
+
 ## 3. Indian Payment Intelligence Engine
 
 The payment intelligence subsystem is designed to avoid a single dependency on an external UPI lookup service.

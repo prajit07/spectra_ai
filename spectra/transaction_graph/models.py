@@ -10,6 +10,8 @@ from typing import Mapping, Any
 
 KINDS = frozenset({"complaint", "upi", "domain", "gateway", "device", "phone", "email", "ip", "certificate"})
 CURRENCIES = {"INR": 2, "USD": 2, "EUR": 2, "GBP": 2, "JPY": 0}
+MAX_TRANSACTIONS = 100_000
+MAX_INDICATORS = 50_000
 
 
 def identifier(value: Any, field: str) -> str:
@@ -103,8 +105,15 @@ class CaseData:
     transactions: tuple[Transaction, ...]
     indicators: tuple[Indicator, ...]
 
+    def __post_init__(self):
+        if len(self.transactions) > MAX_TRANSACTIONS:
+            raise ValueError("case transaction limit exceeded")
+        if len(self.indicators) > MAX_INDICATORS:
+            raise ValueError("case indicator limit exceeded")
+
     @classmethod
-    def from_dict(cls, payload: Mapping[str, Any], *, max_records: int = 50000) -> CaseData:
+    def from_dict(cls, payload: Mapping[str, Any], *, max_records: int = MAX_TRANSACTIONS,
+                  max_indicators: int = MAX_INDICATORS) -> CaseData:
         if not isinstance(payload, Mapping):
             raise ValueError("case input must be an object")
         case_id = identifier(payload.get("case_id"), "case_id")
@@ -112,9 +121,11 @@ class CaseData:
         indicators = payload.get("indicators", [])
         if not isinstance(transactions, list) or not isinstance(indicators, list):
             raise ValueError("transactions and indicators must be lists")
-        if len(transactions) + len(indicators) > max_records:
-            raise ValueError("case record limit exceeded")
-        if any(not isinstance(r, Mapping) for r in transactions + indicators):
+        if len(transactions) > min(max_records, MAX_TRANSACTIONS):
+            raise ValueError("case transaction limit exceeded")
+        if len(indicators) > min(max_indicators, MAX_INDICATORS):
+            raise ValueError("case indicator limit exceeded")
+        if any(not isinstance(r, Mapping) for records in (transactions, indicators) for r in records):
             raise ValueError("each record must be an object")
         by_id: dict[str, Transaction] = {}
         for row in transactions:
@@ -126,14 +137,14 @@ class CaseData:
 
 
 def read_transaction_csv(path: str | Path, *, source_ref: str, currency: str, assume_utc: bool = False,
-                   max_records: int = 50000) -> tuple[Transaction, ...]:
+                   max_records: int = MAX_TRANSACTIONS) -> tuple[Transaction, ...]:
     """Read authorized transaction CSV records using the normalized input contract."""
     source_ref = identifier(source_ref, "source_ref")
     by_id: dict[str, Transaction] = {}
     with open(path, newline="", encoding="utf-8-sig") as file:
         reader = csv.DictReader(file)
         for line, row in enumerate(reader, 2):
-            if line - 1 > max_records:
+            if line - 1 > min(max_records, MAX_TRANSACTIONS):
                 raise ValueError("CSV record limit exceeded")
             row["source_ref"] = source_ref
             try:
