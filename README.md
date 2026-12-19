@@ -8,7 +8,7 @@ SPECTRA AI is a proposed agentic cybersecurity investigation platform designed t
 
 It is designed for authorized Cyber Crime Wing personnel and investigators who need to identify suspicious digital infrastructure, analyze publicly visible payment mechanisms, preserve volatile evidence and prepare actionable intelligence reports.
 
-> **Project status:** Early development. The transaction graph module is implemented and tested with synthetic data. Other subsystems remain planned unless explicitly marked implemented.
+> **Project status:** Early development. The transaction graph module is implemented and tested with synthetic data. A local multilingual transaction review interface with accessibility preferences is included. Other subsystems remain planned unless explicitly marked implemented.
 
 ## The problem
 
@@ -178,7 +178,7 @@ The planned consolidated record includes complaint ID, indicators, final URL, we
 
 | Layer | Technology |
 | --- | --- |
-| Frontend | React, TypeScript |
+| Frontend | Local HTML/CSS/JavaScript review workspace; broader frontend integration planned |
 | Backend | Python, FastAPI |
 | Agent orchestration | LangGraph |
 | Local inference | Ollama / llama.cpp with a suitable local instruct model |
@@ -219,6 +219,18 @@ SPECTRA AI is intended for authorized defensive cybercrime investigation and dec
 - Treat retrieved webpage content as untrusted data; isolate browser sessions and prevent external content from instructing agents to use tools.
 - Do not bypass authentication, CAPTCHA or access controls, initiate transactions or submit sensitive information.
 - Require human verification before final classification or any enforcement action.
+
+## Investigator interface
+
+The [local investigator workspace](frontend/README.md) provides English, Tamil, Hindi, Telugu and Malayalam, light/dark/system appearance, text resizing, reading magnification, high contrast, enhanced keyboard focus, reduced motion and reading spacing. It imports existing transaction analysis JSON, with paginated review and local preference persistence. Case values and evidence are not translated. Browser accessibility and translation review remain pending.
+
+Start the frontend locally (Windows CMD):
+
+```cmd
+py -m http.server 8080 --bind 127.0.0.1 --directory frontend
+```
+
+Open http://127.0.0.1:8080 and load the bundled synthetic analysis or import a graph result.
 
 ## Getting started
 

@@ -1,0 +1,253 @@
+{
+  "graph": {
+    "case_id": "DEMO-SYNTHETIC-01",
+    "elements": [
+      {
+        "data": {
+          "id": "account:DEMO-A",
+          "label": "DEMO-A",
+          "type": "account"
+        }
+      },
+      {
+        "data": {
+          "id": "account:DEMO-B",
+          "label": "DEMO-B",
+          "type": "account"
+        }
+      },
+      {
+        "data": {
+          "id": "account:DEMO-C",
+          "label": "DEMO-C",
+          "type": "account"
+        }
+      },
+      {
+        "data": {
+          "id": "account:DEMO-D",
+          "label": "DEMO-D",
+          "type": "account"
+        }
+      },
+      {
+        "data": {
+          "id": "complaint:DEMO-COMPLAINT-1",
+          "label": "DEMO-COMPLAINT-1",
+          "type": "complaint"
+        }
+      },
+      {
+        "data": {
+          "id": "domain:demo.invalid",
+          "label": "demo.invalid",
+          "type": "domain"
+        }
+      },
+      {
+        "data": {
+          "id": "transfer:T1",
+          "source": "account:DEMO-A",
+          "target": "account:DEMO-B",
+          "type": "transfer",
+          "amount_minor": 100000,
+          "currency": "INR",
+          "timestamp": "2026-01-01T10:00:00+00:00",
+          "source_ref": "synthetic-record-1"
+        }
+      },
+      {
+        "data": {
+          "id": "transfer:T2",
+          "source": "account:DEMO-B",
+          "target": "account:DEMO-C",
+          "type": "transfer",
+          "amount_minor": 95000,
+          "currency": "INR",
+          "timestamp": "2026-01-01T10:10:00+00:00",
+          "source_ref": "synthetic-record-2"
+        }
+      },
+      {
+        "data": {
+          "id": "transfer:T3",
+          "source": "account:DEMO-C",
+          "target": "account:DEMO-D",
+          "type": "transfer",
+          "amount_minor": 90000,
+          "currency": "INR",
+          "timestamp": "2026-01-01T10:20:00+00:00",
+          "source_ref": "synthetic-record-3"
+        }
+      },
+      {
+        "data": {
+          "id": "association:30af20b613799b7bf20550cbdcb1c2fd0ed4f0c229d321f09dfd6b93cf8d14cc",
+          "source": "account:DEMO-A",
+          "target": "complaint:DEMO-COMPLAINT-1",
+          "type": "association",
+          "source_ref": "synthetic-complaint"
+        }
+      },
+      {
+        "data": {
+          "id": "association:0cd034e1e4f7b49a03a2681efd500ba7b0b77479427403c302f552df0f6ebb37",
+          "source": "account:DEMO-B",
+          "target": "domain:demo.invalid",
+          "type": "association",
+          "source_ref": "synthetic-page"
+        }
+      },
+      {
+        "data": {
+          "id": "association:09e46f43aeafe2688739b450eed1fcbf00cf2317b97440f7a9fc29acb58fb69e",
+          "source": "account:DEMO-C",
+          "target": "domain:demo.invalid",
+          "type": "association",
+          "source_ref": "synthetic-page"
+        }
+      }
+    ],
+    "summary": {
+      "nodes": 6,
+      "edges": 6,
+      "completed_transfers": 3,
+      "excluded_noncompleted": 0,
+      "backend": "python"
+    }
+  },
+  "components": [
+    [
+      "DEMO-A",
+      "DEMO-B",
+      "DEMO-C",
+      "DEMO-D"
+    ]
+  ],
+  "circular_flow_candidates": [],
+  "shared_indicators": [
+    {
+      "kind": "domain",
+      "value": "demo.invalid",
+      "accounts": [
+        "DEMO-B",
+        "DEMO-C"
+      ],
+      "sources": {
+        "DEMO-B": [
+          "synthetic-page"
+        ],
+        "DEMO-C": [
+          "synthetic-page"
+        ]
+      },
+      "review": "pending",
+      "note": "Shared identifier is a lead, not proof of common ownership."
+    }
+  ],
+  "profile": {
+    "account_id": "DEMO-A",
+    "volumes": {
+      "INR": {
+        "inbound_minor": 0,
+        "outbound_minor": 100000
+      }
+    },
+    "fan_in": 0,
+    "fan_out": 1,
+    "inbound_count": 0,
+    "outbound_count": 1,
+    "rapid_receipt_count": 0,
+    "rapid_receipt_ratio": null,
+    "rapid_pairs": [],
+    "complaint_ids": [
+      "DEMO-COMPLAINT-1"
+    ],
+    "review": "pending",
+    "note": "Timing and volume features are observations, not fraud determinations."
+  },
+  "trace": {
+    "case_id": "DEMO-SYNTHETIC-01",
+    "account_id": "DEMO-A",
+    "direction": "outbound",
+    "paths": [
+      [
+        {
+          "transaction_id": "T1",
+          "source": "DEMO-A",
+          "target": "DEMO-B",
+          "amount_minor": 100000,
+          "currency": "INR",
+          "timestamp": "2026-01-01T10:00:00+00:00",
+          "channel": "UPI",
+          "status": "COMPLETED",
+          "source_ref": "synthetic-record-1"
+        }
+      ],
+      [
+        {
+          "transaction_id": "T1",
+          "source": "DEMO-A",
+          "target": "DEMO-B",
+          "amount_minor": 100000,
+          "currency": "INR",
+          "timestamp": "2026-01-01T10:00:00+00:00",
+          "channel": "UPI",
+          "status": "COMPLETED",
+          "source_ref": "synthetic-record-1"
+        },
+        {
+          "transaction_id": "T2",
+          "source": "DEMO-B",
+          "target": "DEMO-C",
+          "amount_minor": 95000,
+          "currency": "INR",
+          "timestamp": "2026-01-01T10:10:00+00:00",
+          "channel": "UPI",
+          "status": "COMPLETED",
+          "source_ref": "synthetic-record-2"
+        }
+      ],
+      [
+        {
+          "transaction_id": "T1",
+          "source": "DEMO-A",
+          "target": "DEMO-B",
+          "amount_minor": 100000,
+          "currency": "INR",
+          "timestamp": "2026-01-01T10:00:00+00:00",
+          "channel": "UPI",
+          "status": "COMPLETED",
+          "source_ref": "synthetic-record-1"
+        },
+        {
+          "transaction_id": "T2",
+          "source": "DEMO-B",
+          "target": "DEMO-C",
+          "amount_minor": 95000,
+          "currency": "INR",
+          "timestamp": "2026-01-01T10:10:00+00:00",
+          "channel": "UPI",
+          "status": "COMPLETED",
+          "source_ref": "synthetic-record-2"
+        },
+        {
+          "transaction_id": "T3",
+          "source": "DEMO-C",
+          "target": "DEMO-D",
+          "amount_minor": 90000,
+          "currency": "INR",
+          "timestamp": "2026-01-01T10:20:00+00:00",
+          "channel": "IMPS",
+          "status": "COMPLETED",
+          "source_ref": "synthetic-record-3"
+        }
+      ]
+    ],
+    "unique_transfer_totals_minor": {
+      "INR": 285000
+    },
+    "truncated": false,
+    "note": "Candidate chronological paths, not proof of fund allocation. Totals count distinct transfers, not recovered funds."
+  }
+}
