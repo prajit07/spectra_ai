@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from importlib.util import find_spec
 
-from spectra.transaction_graph import CaseData, TransactionGraph, Limits, read_mulex_csv
+from spectra.transaction_graph import CaseData, TransactionGraph, Limits, read_transaction_csv
 from spectra.transaction_graph.models import minor_units
 
 
@@ -90,11 +90,11 @@ class TransactionTests(unittest.TestCase):
 
     def test_csv_adapter(self):
         with tempfile.TemporaryDirectory() as directory:
-            path=Path(directory)/"mulex.csv"
+            path=Path(directory)/"transactions.csv"
             path.write_text("transaction_id,sender_account_id,receiver_account_id,amount,timestamp,channel,status\n"
                             "DEMO-1,A,B,1.25,2026-01-01T10:00:00,UPI,COMPLETED\n")
-            with self.assertRaises(ValueError): read_mulex_csv(path,source_ref="demo",currency="INR")
-            values=read_mulex_csv(path,source_ref="demo",currency="INR",assume_utc=True)
+            with self.assertRaises(ValueError): read_transaction_csv(path,source_ref="demo",currency="INR")
+            values=read_transaction_csv(path,source_ref="demo",currency="INR",assume_utc=True)
             self.assertEqual(values[0].amount_minor,125)
 
     def test_empty_and_unknown(self):

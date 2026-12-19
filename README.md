@@ -20,7 +20,7 @@ SPECTRA AI aims to reduce this repetitive workload through coordinated local AI 
 
 | Subsystem | Purpose |
 | --- | --- |
-| **Fraud Infrastructure Graph** | MuleX-compatible transaction graph module with shared-indicator correlation; broader infrastructure intelligence remains planned. |
+| **Fraud Infrastructure Graph** | Case-scoped transaction graph module with shared-indicator correlation; broader infrastructure intelligence remains planned. |
 | **Indian Payment Intelligence Engine** | Extract and correlate publicly visible UPI identifiers, QR codes, payment links and gateway indicators; flag inconsistencies for review. |
 | **Tamper-Evident Evidence Vault** | Capture, fingerprint, sign and preserve investigative evidence in a controlled local repository. |
 | **Continuous Infrastructure Monitoring** | Schedule periodic authorized checks and generate alerts when monitored infrastructure changes. |
@@ -42,7 +42,7 @@ flowchart TD
     D --> T["Threat intelligence agent"]
 
     W --> V["Tamper-evident evidence vault"]
-    E --> G["TraceX-compatible Python correlation"]
+    E --> G["SPECTRA transaction graph correlation"]
     P --> G
     T --> G
     D --> G
@@ -70,9 +70,9 @@ flowchart TD
 - Retain the original text, source complaint ID, extraction confidence and evidence references for review.
 - Compare extracted indicators against local intelligence, approved blacklists and previously reported or actioned records.
 
-## 2. Fraud Infrastructure Graph — TraceX integration
+## 2. Fraud Infrastructure Graph
 
-TraceX, formerly MuleX, is the inspiration for the graph intelligence foundation. The [transaction graph module](spectra/transaction_graph/README.md) now provides a fresh case-scoped implementation with a MuleX CSV adapter, directed transfer graph, time-ordered candidate trails, structural cycles, account profiles, shared indicator correlation and Cytoscape-compatible output. The remaining infrastructure correlation and broader agent integration are planned.
+The SPECTRA AI [transaction graph module](spectra/transaction_graph/README.md) provides a case-scoped financial intelligence engine with transaction CSV ingestion, directed transfer graphs, time-ordered candidate trails, structural cycle detection, account profiles, shared indicator correlation and Cytoscape-compatible output. The remaining infrastructure correlation and broader agent integration are planned.
 
 **Proposed graph entities:** complaints, URLs, domains, IP addresses, ASNs, certificates, nameservers, payment identifiers, gateways and authorized social-media indicators.
 
@@ -96,7 +96,7 @@ The payment intelligence subsystem is designed to avoid a single dependency on a
 | QR code analysis | OpenCV / ZXing-compatible decoders, without initiating a transaction |
 | Image-based payment details | PaddleOCR |
 | Payment gateway analysis | Public page and redirect inspection, configurable authorized source lists |
-| Repeated identifier detection | TraceX graph correlation |
+| Repeated identifier detection | SPECTRA graph correlation |
 | Beneficiary or merchant verification | Authorized bank/PSP intelligence when available; otherwise unknown or requires verification |
 | Payment risk | Configurable weights and evidence-linked red flags |
 
@@ -183,7 +183,7 @@ The planned consolidated record includes complaint ID, indicators, final URL, we
 | Complaint processing | Pandas, spaCy, RapidFuzz |
 | Controlled browsing | Playwright in an isolated browser environment |
 | Domain intelligence | RDAP, dnspython, authorized intelligence connectors |
-| Graph intelligence | TraceX-compatible Python graph engine |
+| Graph intelligence | SPECTRA Python graph engine |
 | Payment and OCR | OpenCV, PaddleOCR, QR decoder |
 | Local evidence scanning | ClamAV, YARA |
 | Evidence integrity | SHA-256, Ed25519 signed manifests |
@@ -197,7 +197,7 @@ The stack is proposed and subject to implementation testing, hardware constraint
 
 - [ ] Establish project structure and local deployment configuration.
 - [ ] Implement NCRP ingestion and multilingual indicator extraction.
-- [x] Implement MuleX-compatible transaction graph service, CLI, optional FastAPI router, synthetic fixture and regression tests.
+- [x] Implement case-scoped transaction graph service, CLI, optional FastAPI router, synthetic fixture and regression tests.
 - [ ] Connect transaction graph service to the complaint and agent orchestration pipeline.
 - [ ] Build controlled public-page evidence capture and domain enrichment.
 - [ ] Implement the Indian Payment Intelligence Engine.
@@ -227,7 +227,7 @@ python -m spectra.transaction_graph examples/synthetic_case.json --account DEMO-
 python -m unittest discover -s tests -v
 ```
 
-See the [module documentation](spectra/transaction_graph/README.md) for the MuleX data adapter, the dependency-free graph engine, API mounting and limitations. The remaining platform components are planned.
+See the [module documentation](spectra/transaction_graph/README.md) for the transaction CSV adapter, the dependency-free graph engine, API mounting and limitations. The remaining platform components are planned.
 
 ---
 

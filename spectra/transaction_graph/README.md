@@ -1,6 +1,6 @@
 # SPECTRA AI — Transaction Graph Module
 
-A standalone, case-scoped transaction intelligence component derived from the functional requirements of [MuleX / AlphaCoders](https://github.com/Prasanna-ETH/alphacoders). The upstream project uses NetworkX, SQLAlchemy and Cytoscape; this module is a new implementation, not a copied upstream backend. Its input adapter understands the upstream transaction-export fields. No upstream license was found during review, so no upstream source, datasets, assets or model weights are redistributed.
+A standalone, case-scoped transaction intelligence component for SPECTRA AI. This independently implemented Python graph engine accepts authorized transaction exports and supports evidence-linked analysis. No third-party source code, datasets, assets or model weights are redistributed.
 
 ## Run locally
 
@@ -32,13 +32,13 @@ Each request represents exactly one authorized case, using opaque or pseudonymiz
 
 The indicators array accepts account_id, kind, value and source_ref. Supported kinds: complaint, upi, domain, gateway, device, phone, email, ip, certificate. These create association edges, never transfer edges. Unverified values are not assumed to represent an account holder.
 
-### MuleX export bridge
+### Transaction CSV ingestion
 
-Export an explicitly authorized subset of MuleX transactions to CSV using its existing field names. The original MuleX Transaction ORM exposes transaction_id, sender_account_id, receiver_account_id, amount, channel, timestamp and status. Supply the missing currency and source reference explicitly:
+Export an explicitly authorized subset of transactions to CSV with transaction_id, sender_account_id, receiver_account_id, amount, channel, timestamp and status. Supply currency and source reference explicitly:
 
-    from spectra.transaction_graph import CaseData, Indicator, TransactionGraph, read_mulex_csv
+    from spectra.transaction_graph import CaseData, Indicator, TransactionGraph, read_transaction_csv
 
-    transfers = read_mulex_csv(
+    transfers = read_transaction_csv(
         "authorized_export.csv",
         source_ref="approved-export-evidence-001",
         currency="INR",
@@ -57,7 +57,7 @@ Export an explicitly authorized subset of MuleX transactions to CSV using its ex
 
 Only use assume_utc=True when the data steward has confirmed naïve timestamps are UTC. For other source timezones, convert to explicit ISO timestamps before import. For multiple currencies, include a currency column rather than applying a default indiscriminately.
 
-Map MuleX Complaint.linked_account_id + complaint_id to a complaint indicator; UPI.account_id + vpa_handle to an authorized UPI indicator; authorized account/device or phone relationships to device/phone indicators. Include source references. Map confirmed joined account identifiers using the same stable pseudonyms used by transactions. Do not ingest customer names, national IDs, addresses or balances unnecessarily.
+Map complaint linked_account_id and complaint_id to a complaint indicator; map UPI account_id and vpa_handle to an authorized UPI indicator; authorized account/device or phone relationships to device/phone indicators. Include source references. Map confirmed joined account identifiers using the same stable pseudonyms used by transactions. Do not ingest customer names, national IDs, addresses or balances unnecessarily.
 
 ## Analysis outputs
 

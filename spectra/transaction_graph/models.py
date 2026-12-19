@@ -125,9 +125,9 @@ class CaseData:
         return cls(case_id, tuple(by_id.values()), tuple(dict.fromkeys(Indicator.from_record(r) for r in indicators)))
 
 
-def read_mulex_csv(path: str | Path, *, source_ref: str, currency: str, assume_utc: bool = False,
+def read_transaction_csv(path: str | Path, *, source_ref: str, currency: str, assume_utc: bool = False,
                    max_records: int = 50000) -> tuple[Transaction, ...]:
-    """Adapt MuleX transaction CSV fields without copying its ORM or database."""
+    """Read authorized transaction CSV records using the normalized input contract."""
     source_ref = identifier(source_ref, "source_ref")
     by_id: dict[str, Transaction] = {}
     with open(path, newline="", encoding="utf-8-sig") as file:
