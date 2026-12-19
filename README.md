@@ -8,7 +8,7 @@ SPECTRA AI is a proposed agentic cybersecurity investigation platform designed t
 
 It is designed for authorized Cyber Crime Wing personnel and investigators who need to identify suspicious digital infrastructure, analyze publicly visible payment mechanisms, preserve volatile evidence and prepare actionable intelligence reports.
 
-> **Project status:** Architecture and development roadmap. This repository is being initialized; the capabilities below describe the intended system, not a claim that all modules are already implemented or validated.
+> **Project status:** Early development. The transaction graph module is implemented and tested with synthetic data. Other subsystems remain planned unless explicitly marked implemented.
 
 ## The problem
 
@@ -20,7 +20,7 @@ SPECTRA AI aims to reduce this repetitive workload through coordinated local AI 
 
 | Subsystem | Purpose |
 | --- | --- |
-| **Fraud Infrastructure Graph** | Integrate the existing TraceX (formerly MuleX) graph-analysis engine to discover relationships across complaints and infrastructure. |
+| **Fraud Infrastructure Graph** | MuleX-compatible transaction graph module with shared-indicator correlation; broader infrastructure intelligence remains planned. |
 | **Indian Payment Intelligence Engine** | Extract and correlate publicly visible UPI identifiers, QR codes, payment links and gateway indicators; flag inconsistencies for review. |
 | **Tamper-Evident Evidence Vault** | Capture, fingerprint, sign and preserve investigative evidence in a controlled local repository. |
 | **Continuous Infrastructure Monitoring** | Schedule periodic authorized checks and generate alerts when monitored infrastructure changes. |
@@ -72,7 +72,7 @@ flowchart TD
 
 ## 2. Fraud Infrastructure Graph — TraceX integration
 
-TraceX, formerly MuleX, is the planned graph intelligence foundation for SPECTRA AI. Its existing graph-based approach will be adapted for cybercrime infrastructure rather than rebuilding the correlation engine from scratch.
+TraceX, formerly MuleX, is the inspiration for the graph intelligence foundation. The [transaction graph module](spectra/transaction_graph/README.md) now provides a fresh case-scoped implementation with a MuleX CSV adapter, directed transfer graph, time-ordered candidate trails, structural cycles, account profiles, shared indicator correlation and Cytoscape-compatible output. The remaining infrastructure correlation and broader agent integration are planned.
 
 **Proposed graph entities:** complaints, URLs, domains, IP addresses, ASNs, certificates, nameservers, payment identifiers, gateways and authorized social-media indicators.
 
@@ -197,7 +197,8 @@ The stack is proposed and subject to implementation testing, hardware constraint
 
 - [ ] Establish project structure and local deployment configuration.
 - [ ] Implement NCRP ingestion and multilingual indicator extraction.
-- [ ] Integrate TraceX graph intelligence into the complaint pipeline.
+- [x] Implement MuleX-compatible transaction graph service, CLI, optional FastAPI router, synthetic fixture and regression tests.
+- [ ] Connect transaction graph service to the complaint and agent orchestration pipeline.
 - [ ] Build controlled public-page evidence capture and domain enrichment.
 - [ ] Implement the Indian Payment Intelligence Engine.
 - [ ] Implement the local evidence vault, integrity checks and audit trail.
@@ -219,7 +220,14 @@ SPECTRA AI is intended for authorized defensive cybercrime investigation and dec
 
 ## Getting started
 
-Implementation is planned. Installation and execution instructions will be added as runnable modules become available.
+Run the transaction graph module locally with Python 3.11+:
+
+```bash
+python -m spectra.transaction_graph examples/synthetic_case.json --account DEMO-A --backend python
+python -m unittest discover -s tests -v
+```
+
+See the [module documentation](spectra/transaction_graph/README.md) for the MuleX data adapter, optional igraph acceleration, API mounting and limitations. The remaining platform components are planned.
 
 ---
 

@@ -1,0 +1,135 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from importlib.util import find_spec
+
+from spectra.transaction_graph import CaseData, TransactionGraph, Limits, read_mulex_csv
+from spectra.transaction_graph.models import minor_units
+
+
+def tx(id, sender, receiver, minute, amount="100.00", currency="INR", status="COMPLETED"):
+    return {"transaction_id":id, "sender_account_id":sender, "receiver_account_id":receiver,
+            "amount":amount, "currency":currency, "timestamp":f"2026-01-01T10:{minute:02}:00Z",
+            "channel":"UPI", "status":status, "source_ref":"synthetic-"+id}
+
+
+def graph(records=(), indicators=(), **kwargs):
+    data = CaseData.from_dict({"case_id":"SYNTHETIC", "transactions":list(records), "indicators":list(indicators)})
+    return TransactionGraph(data, **kwargs)
+
+
+class TransactionTests(unittest.TestCase):
+    def test_exact_money(self):
+        self.assertEqual(minor_units("0.10", "INR"), 10)
+        for bad in ["0", "-1", "NaN", "Infinity", "1.001", "1e999"]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                minor_units(bad, "INR")
+
+    def test_timezone_required(self):
+        row = tx("1", "A", "B", 0)
+        row["timestamp"] = "2026-01-01T10:00:00"
+        with self.assertRaises(ValueError): graph([row])
+
+    def test_duplicate_identical(self):
+        row = tx("1", "A", "B", 0)
+        self.assertEqual(len(graph([row,row]).transactions), 1)
+
+    def test_conflicting_duplicate(self):
+        with self.assertRaises(ValueError):
+            graph([tx("1","A","B",0),tx("1","A","C",0)])
+
+    def test_excluded_status(self):
+        g = graph([tx("1","A","B",0),tx("2","B","C",1,status="FAILED")])
+        self.assertEqual(g.cytoscape()["summary"]["excluded_noncompleted"], 1)
+        self.assertEqual(g.components(), [["A","B"],["C"]])
+
+    def test_chronology_and_currency(self):
+        g = graph([tx("1","A","B",4),tx("2","B","C",1),tx("3","B","D",8),
+                   tx("4","B","E",9,currency="USD"),tx("5","B","F",4)])
+        paths = g.trace("A")["paths"]
+        self.assertEqual([[t["transaction_id"] for t in p] for p in paths], [["1"],["1","3"]])
+
+    def test_inbound_chronological_order(self):
+        g = graph([tx("1","A","B",1),tx("2","B","C",5)])
+        self.assertIn(["1","2"],[[t["transaction_id"] for t in p] for p in g.trace("C",direction="inbound")["paths"]])
+
+    def test_cycle_candidates(self):
+        g = graph([tx("1","A","B",0),tx("2","B","A",1),tx("3","C","D",2)],backend="python")
+        self.assertEqual(g.circular_flow_candidates(), [["A","B"]])
+        self.assertEqual(len(g.trace("A")["paths"]), 1)
+
+    def test_limit(self):
+        g = graph([tx("1","A","B",0),tx("2","A","C",1)],limits=Limits(max_paths=1))
+        result = g.trace("A")
+        self.assertTrue(result["truncated"])
+        self.assertEqual(len(result["paths"]), 1)
+
+    def test_currency_separate_totals(self):
+        g = graph([tx("1","A","B",0),tx("2","A","C",1,currency="USD")])
+        self.assertEqual(g.trace("A")["unique_transfer_totals_minor"], {"INR":10000,"USD":10000})
+
+    def test_rapid_forward_only(self):
+        g = graph([tx("1","A","B",5),tx("2","B","C",1),tx("3","B","D",7)])
+        p = g.account_profile("B")
+        self.assertEqual(p["rapid_receipt_count"],1)
+        self.assertEqual(p["rapid_pairs"][0]["next_transfer"],"3")
+        self.assertEqual(p["fan_out"],2)
+
+    def test_shared_association_distinct(self):
+        rows = [{"account_id":a,"kind":"domain","value":"DEMO.INVALID","source_ref":a} for a in ["A","B"]]
+        g=graph([],rows)
+        self.assertEqual(g.shared_indicators()[0]["accounts"],["A","B"])
+        self.assertEqual(g.components(),[["A"],["B"]])
+        self.assertEqual(g.cytoscape()["summary"]["edges"],2)
+
+    def test_case_isolation(self):
+        a,b=graph([tx("1","A","B",0)]),graph([tx("1","C","D",0)])
+        self.assertNotIn("A",b.accounts)
+        self.assertNotIn("C",a.accounts)
+
+    def test_csv_adapter(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/"mulex.csv"
+            path.write_text("transaction_id,sender_account_id,receiver_account_id,amount,timestamp,channel,status\n"
+                            "DEMO-1,A,B,1.25,2026-01-01T10:00:00,UPI,COMPLETED\n")
+            with self.assertRaises(ValueError): read_mulex_csv(path,source_ref="demo",currency="INR")
+            values=read_mulex_csv(path,source_ref="demo",currency="INR",assume_utc=True)
+            self.assertEqual(values[0].amount_minor,125)
+
+    def test_empty_and_unknown(self):
+        g=graph()
+        self.assertEqual(g.components(),[])
+        with self.assertRaises(ValueError):g.trace("UNKNOWN")
+
+    def test_converging_paths_do_not_double_count(self):
+        g=graph([tx("1","A","B",0),tx("2","A","C",1),tx("3","B","D",2),
+                 tx("4","C","D",3),tx("5","D","E",4)])
+        self.assertEqual(g.trace("A")["unique_transfer_totals_minor"]["INR"],50000)
+
+    @unittest.skipUnless(find_spec("igraph"),"optional igraph dependency not installed")
+    def test_igraph_parity(self):
+        rows=[tx("1","A","B",0),tx("2","B","A",1),tx("3","C","D",2)]
+        a,b=graph(rows,backend="python"),graph(rows,backend="igraph")
+        self.assertEqual(a.components(),b.components())
+        self.assertEqual(a.circular_flow_candidates(),b.circular_flow_candidates())
+
+    @unittest.skipUnless(find_spec("fastapi") and find_spec("httpx"),"optional API dependencies not installed")
+    def test_api(self):
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+        from spectra.transaction_graph.api import router
+        app=FastAPI()
+        app.include_router(router)
+        with TestClient(app) as client:
+            payload=json.loads(Path("examples/synthetic_case.json").read_text())
+            payload["account_id"]="DEMO-A"
+            r=client.post("/transaction-graph/analyze",json=payload)
+            self.assertEqual(r.status_code,200)
+            self.assertEqual(len(r.json()["trace"]["paths"]),3)
+            payload["account_id"]="not-in-case"
+            self.assertEqual(client.post("/transaction-graph/analyze",json=payload).status_code,422)
+
+
+if __name__ == "__main__":
+    unittest.main()

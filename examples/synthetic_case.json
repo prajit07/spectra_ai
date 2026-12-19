@@ -1,0 +1,13 @@
+{
+  "case_id": "DEMO-SYNTHETIC-01",
+  "transactions": [
+    {"transaction_id":"T1","sender_account_id":"DEMO-A","receiver_account_id":"DEMO-B","amount":"1000.00","currency":"INR","timestamp":"2026-01-01T10:00:00+00:00","channel":"UPI","status":"COMPLETED","source_ref":"synthetic-record-1"},
+    {"transaction_id":"T2","sender_account_id":"DEMO-B","receiver_account_id":"DEMO-C","amount":"950.00","currency":"INR","timestamp":"2026-01-01T10:10:00+00:00","channel":"UPI","status":"COMPLETED","source_ref":"synthetic-record-2"},
+    {"transaction_id":"T3","sender_account_id":"DEMO-C","receiver_account_id":"DEMO-D","amount":"900.00","currency":"INR","timestamp":"2026-01-01T10:20:00+00:00","channel":"IMPS","status":"COMPLETED","source_ref":"synthetic-record-3"}
+  ],
+  "indicators": [
+    {"account_id":"DEMO-A","kind":"complaint","value":"DEMO-COMPLAINT-1","source_ref":"synthetic-complaint"},
+    {"account_id":"DEMO-B","kind":"domain","value":"demo.invalid","source_ref":"synthetic-page"},
+    {"account_id":"DEMO-C","kind":"domain","value":"demo.invalid","source_ref":"synthetic-page"}
+  ]
+}
