@@ -10,3 +10,12 @@ dist/
 data/
 evidence/
 reports/
+
+node_modules/
+public/ledger/
+public/ocr/
+.vercel/
+*.log
+.env.*
+playwright-report/
+test-results/

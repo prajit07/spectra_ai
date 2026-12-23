@@ -1,14 +1,56 @@
 # SPECTRA AI
 
-### Agentic AI for Cyber Patrolling & Digital Intelligence
+**Investigate a complaint, find related reports and review the underlying evidence.**
 
-**Local-first intelligence. Evidence-driven investigations. Human-controlled decisions.**
+[Four-minute jury walkthrough](docs/JURY.md) · [Python transaction engine](spectra/transaction_graph/README.md) · [Ledger interface](frontend/README.md)
 
-SPECTRA AI is a proposed agentic cybersecurity investigation platform designed to transform unstructured cybercrime complaints into structured, correlated, explainable and verifiable digital intelligence.
+The working MVP starts on a fictional investment complaint. Follow `orbit47@demo` to two related complaints, compare website and payment risks, verify the image and record an officer decision. The **Demo guide** in the sidebar walks through the case. **Reset demo** restores all six samples.
 
-It is designed for authorized Cyber Crime Wing personnel and investigators who need to identify suspicious digital infrastructure, analyze publicly visible payment mechanisms, preserve volatile evidence and prepare actionable intelligence reports.
+> **Synthetic demonstration only.** Never use real complaint data or evidence. This browser workspace has no access controls or persistent evidence storage. The prepared website captures, infrastructure records and monitoring changes are simulations. No payment, external site visit, live lookup, notice delivery or enforcement action is possible through this app.
 
-> **Project status:** Early development. The transaction graph module is implemented and tested with synthetic data. A local multilingual transaction review interface with accessibility preferences is included. Other subsystems remain planned unless explicitly marked implemented.
+## Run the jury build
+
+Use Node.js 22.12+ or 24 with npm. From the repository root run the following commands.
+
+```sh
+npm ci
+npm run dev
+```
+
+For a local meeting backup, run `npm run build` followed by `npm run preview -- --host 127.0.0.1` and open the displayed local URL. The build copies five OCR datasets and the separate ledger into the static output. The trained data and scripts are served from the same origin. No API keys or model service are required.
+
+**Vercel** uses the repository root, Vite, `npm ci`, `npm run build` and `dist`. The root opens the investigation and `/ledger/` opens the separate transaction viewer. The Python engine runs separately on a local machine. Deployment configuration is in [vercel.json](vercel.json).
+
+## Fit to the problem statement
+
+| Investigator need | Working demonstration | Boundary for operational use |
+| --- | --- | --- |
+| Daily intake | CSV/XLSX first sheet, case and suspect fields, original narrative, defanged link normalization, deduplication by complaint ID | Up to 2,000 new synthetic rows and 5 MiB per file. The detail screen focuses on the first domain. |
+| Explainable classification | Local multilingual vocabulary, small Naive Bayes classifier, matched words, conditional evidence checks, structured case questions | No generative model. Scores are uncalibrated. Validate with representative multilingual data. |
+| Infrastructure correlation | Interactive graph, exact identifier matches, simple look-alike check against local fixtures, register status, IP, hosting, TLS, registration age | Historical and external intelligence is simulated. Shared hosting does not establish ownership. |
+| Payment evidence | Local Tesseract.js OCR plus jsQR, inert UPI parsing, visible payment mode keywords, QR and text comparison | No beneficiary, merchant status or gateway authorization verification. |
+| Evidence | Synthetic PNG, SHA-256 digest and JSON manifest, simulated final URL and capture failures | Session integrity only. Real capture, signing, malware screening and access-controlled custody remain future work. |
+| Prioritization | Twelve configurable checks, separate weighted scores, coverage and flag percentages | Rule weights and thresholds require validation. Missing evidence is labelled. |
+| Officer oversight | Modify, confirm, defer or reject. Confirmed supported observations and remarks gate a training DOCX or print/PDF draft. CSV and XLSX reporting. | Decisions stay in memory. No legal action, automatic blocking or delivery. |
+| Change tracking | Manual replay or 30-second tab timer over prepared changes, invalidated decisions, exportable changes | No live network monitoring or persistent scheduler. |
+| Access and scale | Five interface languages for core controls, system/light/dark, reading magnifier and text controls. Python graph supports 100,000 transfers per case. | Technical explanations and guided text remain in English. The Python service and complaint workflow run independently. |
+
+Use **Import complaints → Download sample CSV** to test the schema. Include `Complaint ID`, `Crime Additional Information`, optional `Suspect Details` and `Date`. Imports and policy edits recalculate results and clear prior reviews. Reloading clears all case work. Preferences stay on the device.
+
+## Verification
+
+```sh
+npm test
+npm run build
+node tests/ui_unit.cjs
+python -m unittest discover -s tests -v
+```
+
+The optional browser test uses Python Playwright. Install it with `python -m pip install playwright` and `python -m playwright install chromium`. With `npm run preview` running in a separate terminal, run `python tests/jury_smoke.py http://127.0.0.1:4173/`. Use `py` in place of `python` on Windows if appropriate.
+
+## Proposed operational architecture
+
+The following proposal describes the longer-term design. The table above defines what runs in the current release.
 
 ## The problem
 
@@ -20,7 +62,7 @@ SPECTRA AI aims to reduce this repetitive workload through coordinated local AI 
 
 | Subsystem | Purpose |
 | --- | --- |
-| **Fraud Infrastructure Graph** | Case-scoped transaction graph module with shared-indicator correlation; broader infrastructure intelligence remains planned. |
+| **Fraud Infrastructure Graph** | Case-scoped transaction graph module with shared-indicator correlation; the browser graph shows selected complaint links. |
 | **Indian Payment Intelligence Engine** | Extract and correlate publicly visible UPI identifiers, QR codes, payment links and gateway indicators; flag inconsistencies for review. |
 | **Tamper-Evident Evidence Vault** | Capture, fingerprint, sign and preserve investigative evidence in a controlled local repository. |
 | **Continuous Infrastructure Monitoring** | Schedule periodic authorized checks and generate alerts when monitored infrastructure changes. |
@@ -72,7 +114,7 @@ flowchart TD
 
 ## 2. Fraud Infrastructure Graph
 
-The SPECTRA AI [transaction graph module](spectra/transaction_graph/README.md) provides a case-scoped financial intelligence engine with transaction CSV ingestion, directed transfer graphs, time-ordered candidate trails, structural cycle detection, account profiles, shared indicator correlation and Cytoscape-compatible output. The remaining infrastructure correlation and broader agent integration are planned.
+The SPECTRA AI [transaction graph module](spectra/transaction_graph/README.md) provides a case-scoped financial intelligence engine with transaction CSV ingestion, directed transfer graphs, time-ordered candidate trails, structural cycle detection, account profiles, shared indicator correlation and Cytoscape-compatible output. The browser graph separately correlates complaints and simulated infrastructure. Persistent graph integration remains planned.
 
 **Proposed graph entities:** complaints, URLs, domains, IP addresses, ASNs, certificates, nameservers, payment identifiers, gateways and authorized social-media indicators.
 
@@ -178,7 +220,7 @@ The planned consolidated record includes complaint ID, indicators, final URL, we
 
 | Layer | Technology |
 | --- | --- |
-| Frontend | Local HTML/CSS/JavaScript review workspace; broader frontend integration planned |
+| Frontend | React and Vite investigation app plus local HTML/CSS/JavaScript ledger |
 | Backend | Python, FastAPI |
 | Agent orchestration | LangGraph |
 | Local inference | Ollama / llama.cpp with a suitable local instruct model |
@@ -197,7 +239,7 @@ The stack is proposed and subject to implementation testing, hardware constraint
 
 ## Development roadmap
 
-- [ ] Establish project structure and local deployment configuration.
+- [x] Establish project structure and local deployment configuration.
 - [ ] Implement NCRP ingestion and multilingual indicator extraction.
 - [x] Implement case-scoped transaction graph service, CLI, optional FastAPI router, synthetic fixture and regression tests.
 - [ ] Connect transaction graph service to the complaint and agent orchestration pipeline.
@@ -207,7 +249,7 @@ The stack is proposed and subject to implementation testing, hardware constraint
 - [ ] Add authorized blacklist connectors and configurable risk rules.
 - [ ] Implement agent orchestration and officer verification workflow.
 - [ ] Add persistent periodic monitoring and change detection.
-- [ ] Implement consolidated exports and draft-notice generation.
+- [x] Implement consolidated exports and draft-notice generation.
 - [ ] Validate with synthetic or properly authorized complaint datasets and security tests.
 
 ## Responsible use
@@ -241,7 +283,7 @@ python -m spectra.transaction_graph examples/synthetic_case.json --account DEMO-
 python -m unittest discover -s tests -v
 ```
 
-See the [module documentation](spectra/transaction_graph/README.md) for the transaction CSV adapter, the dependency-free graph engine, API mounting and limitations. The remaining platform components are planned.
+See the [module documentation](spectra/transaction_graph/README.md) for the transaction CSV adapter, the dependency-free graph engine, API mounting and limitations. For the current demo scope, see the table above.
 
 ---
 

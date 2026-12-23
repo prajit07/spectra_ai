@@ -1,0 +1,51 @@
+# SPECTRA AI | Jury walkthrough
+
+## Opening pitch · 25 seconds
+
+> A complainant lost ₹8,500 after a promise of daily returns. Another complaint names a different website. The clue linking them is the same payment address. SPECTRA AI brings that clue, its source and the reasons for prioritising the case into one investigator view. An officer decides what the evidence supports.
+
+## Before sharing your screen
+
+Open the app in a recent desktop Chromium browser. Use a window around 1366 × 768 or larger. Choose English and light mode for this walkthrough. Run **Run analysis** once while connected to load the OCR assets, then use **Reset demo → Restore sample cases**. Share the browser tab. Use only the synthetic demonstration records. Resetting clears session work and keeps appearance preferences.
+
+For a local fallback after installing dependencies, run `npm run build` and `npm run preview -- --host 127.0.0.1`. Leave that terminal running. Open the address printed in the terminal. This serves all scripts, fonts, recognition models and samples locally. Visit the local copy once before the meeting.
+
+## Four-minute demonstration
+
+| Time | Show | Say |
+| --- | --- | --- |
+| 0:00 | Open NCRP-26041, the default case. Read the complaint, then choose **Indicators**. | “The complainant wrote a defanged URL. We retain the original and normalize a copy. The intake parser also reads suspect fields.” |
+| 0:25 | Click the orange **orbit47@demo** graph node. Show the three IDs, then close. Choose **Ask SPECTRA → Which complaints overlap?** | “Three records contain this address, across two website names. The IP is shared too. Neither observation proves common ownership. These are leads for an officer.” |
+| 0:55 | Close the dialog, choose **Run analysis**, wait for **Cross-check**, then **View activity**. | “The workflow uses the available evidence to choose the next step. It checks the PNG digest, reads the pixels and compares them with the QR payload and complaint. A mismatch stops that path for review.” |
+| 1:25 | Open **Risk breakdown**. | “Four payment flags total 80. Five of six assessed website checks give 83% by count and 90 out of 100 by weight. A score sets review priority. It cannot establish guilt.” |
+| 1:55 | Choose **Complaint → Open evidence → Verify integrity**. Use **Read image** to show raw text and the decoded QR if time permits. | “This is a synthetic capture. SHA-256 checks the bytes against this session’s digest. The QR decoder never opens a payment app. The beneficiary still needs independent verification.” |
+| 2:30 | **Review case**. Select **Confirmed**, tick **Reused payment ID** and enter “The same identifier occurs in three records. Beneficiary ownership remains unverified.” Save. | “The officer can correct the category, defer or reject. I’m confirming that I observed the repeated identifier. The model cannot send a notice.” |
+| 3:00 | Open **Draft notice** and show the hash, reviewed observations and training banner. Close. Open **Complaint inbox → Export** for CSV or XLSX. | “The draft contains only the flags I accepted. It is editable, printable and has no legal effect. The team can also export the entire queue.” |
+| 3:25 | Open **Monitoring → Replay check** on Northstar. Click its domain to return. | “In the next simulated capture, orbit47 changes to orbit52. The baseline stays intact and approval is invalidated. The previous decision cannot authorize a draft on changed evidence.” |
+| 3:45 | Via the case switcher choose **secure-login.test → Run analysis**. | “Here the capture stopped at CAPTCHA. Payment risk stays unknown. The system records the gap and returns the decision to a human.” |
+
+**Close with** “Our next validation step is a supervised trial comparing officer review time, extraction quality and false positives on a permitted, labelled dataset.”
+
+## If you only have 90 seconds
+
+1. Start on Northstar and click **orbit47@demo**. Show the three case IDs.
+2. Explain **80 payment**, **90 website** and **5 of 6**. Open **Risk breakdown**.
+3. Confirm one documented flag with a remark. Show the draft, then replay the monitored change to show why the prior approval no longer applies.
+
+## Technical questions
+
+**Where is the AI?** A small local multinomial Naive Bayes classifier uses a multilingual synthetic vocabulary. The activity view lists matched terms. A bounded controller calls the available local tools, checks outputs and stops on discrepancies. The answer panel retrieves structured facts using keywords. This build has no generative LLM or autonomous web agent. A validated local language model and a comparison against this baseline are future work.
+
+**Why are there several percentages?** Payment weights are 25 for reuse, 20 for a different destination, 15 for an unverified QR beneficiary and 20 for urgency. The two remaining checks add no points. Website weights are 25 for guaranteed returns, 20 for related complaints, 10 for recent registration, 15 for a register match and 20 for elevated payment risk. Credentials add zero. The classification model has its own uncalibrated output. None of these is a measured fraud probability.
+
+**What runs on Vercel?** Vercel hosts static assets. The browser processes inputs, builds the graph, runs OCR and generates files locally. Only interface preferences persist in local storage. Downloaded files remain on the operator's device. No live NCRP, bank, payment, blacklist, law-enforcement or web-capture system is connected. Do not upload real data.
+
+**How can I prove it accepts an unseen complaint?** In **Import complaints**, download the synthetic sample CSV, choose it and open the result. A new ID links through orbit47. No snapshot is invented for the new domain. Restore the sample cases before repeating the main walkthrough.
+
+**Can it scale?** The separate Python engine accepts 100,000 transfers per case. The browser takes 2,000 additional complaints per session, up to 5 MiB per file. These are different workloads. Use **Transactions → Load synthetic example** for the separate ledger. Avoid claiming a production throughput figure.
+
+**How does the system handle changing evidence?** Replay compares a second prepared payment ID with the baseline. **Start checks** runs this same comparison every 30 seconds while the tab is open. The test has two prepared changes and records each once. A durable scheduler, fresh evidence, protected storage, authorised feeds and a signed audit history are required for an operational rollout.
+
+**How reliable is OCR?** Five language datasets are bundled. The user selects English or an Indic language with English. The independent QR check helps expose transcription errors. Real-world accuracy, handwriting and noisy scans require evaluation. An exact text match still cannot establish ownership.
+
+**What should we measure in a pilot?** Track median review time, precision and recall per indicator type and language, OCR character errors, incorrect links per case, evidence coverage and officer overrides. Start with blinded, labelled synthetic or approved cases and compare against manual review.
