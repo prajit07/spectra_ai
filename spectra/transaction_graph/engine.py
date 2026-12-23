@@ -7,6 +7,7 @@ from datetime import timedelta
 import hashlib
 
 from .models import CaseData, Transaction
+from .dataset import DatasetTransfer
 
 
 @dataclass(frozen=True)
@@ -22,10 +23,16 @@ class Limits:
             raise ValueError("invalid graph analysis limits")
 
 
+def _recorded(t: Transaction) -> bool:
+    # Only the raw dataset format permits a missing payment status.
+    return t.status == "COMPLETED" or (isinstance(t, DatasetTransfer) and not t.status_supplied)
+
+
 def tx_record(t: Transaction) -> dict:
     return {"transaction_id": t.id, "source": t.sender, "target": t.receiver,
             "amount_minor": t.amount_minor, "currency": t.currency, "timestamp": t.timestamp.isoformat(),
-            "channel": t.channel, "status": t.status, "source_ref": t.source_ref}
+            "channel": t.channel, "status": t.status, "source_ref": t.source_ref,
+            **(t.source_fields() if isinstance(t, DatasetTransfer) else {})}
 
 
 def node_id(kind: str, value: str) -> str:
@@ -39,10 +46,10 @@ class TransactionGraph:
         if backend not in {"auto", "python"}:
             raise ValueError("backend must be python or auto (alias for python)")
         self.data, self.limits = data, limits or Limits()
-        self.transactions = tuple(sorted((t for t in data.transactions if t.status == "COMPLETED"),
+        self.transactions = tuple(sorted((t for t in data.transactions if _recorded(t)),
                                          key=lambda t: (t.timestamp, t.id)))
         self.accounts = sorted({a for t in data.transactions for a in (t.sender, t.receiver)}
-                               | {i.account_id for i in data.indicators})
+                               | {i.account_id for i in data.indicators} | set(data.account_ids))
         self.outgoing: dict[str, list[Transaction]] = defaultdict(list)
         self.incoming: dict[str, list[Transaction]] = defaultdict(list)
         for t in self.transactions:
@@ -51,7 +58,7 @@ class TransactionGraph:
         self.backend = "python"
 
     def components(self) -> list[list[str]]:
-        """Weakly connected components of completed money transfers only."""
+        """Weakly connected components of eligible transfers only."""
         visited, groups = set(), []
         for root in self.accounts:
             if root in visited:
@@ -200,13 +207,16 @@ class TransactionGraph:
             edges.append({"id": node_id("transfer", tx.id), "source": node_id("account", tx.sender),
                           "target": node_id("account", tx.receiver), "type": "transfer",
                           "amount_minor": tx.amount_minor, "currency": tx.currency,
-                          "timestamp": tx.timestamp.isoformat(), "source_ref": tx.source_ref})
+                          "timestamp": tx.timestamp.isoformat(), "source_ref": tx.source_ref,
+                          **(tx.source_fields() if isinstance(tx, DatasetTransfer) else {})})
         for item in sorted(self.data.indicators, key=lambda i: (i.kind, i.value, i.account_id, i.source_ref)):
             target = node_id(item.kind, item.value)
             nodes[target] = {"id": target, "label": item.value, "type": item.kind}
             token = hashlib.sha256(repr(item).encode()).hexdigest()
             edges.append({"id": node_id("association", token), "source": node_id("account", item.account_id),
                           "target": target, "type": "association", "source_ref": item.source_ref})
+        unspecified = sum(t.status == "UNSPECIFIED" for t in self.transactions)
         return {"case_id": self.data.case_id, "elements": [{"data": n} for n in nodes.values()] + [{"data": e} for e in edges],
-                "summary": {"nodes": len(nodes), "edges": len(edges), "completed_transfers": len(self.transactions),
+                "summary": {"nodes": len(nodes), "edges": len(edges), "completed_transfers": len(self.transactions) - unspecified,
+                            "unspecified_transfers": unspecified,
                             "excluded_noncompleted": len(self.data.transactions) - len(self.transactions), "backend": self.backend}}

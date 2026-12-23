@@ -72,6 +72,7 @@ export const CytoscapeGraph: React.FC<CytoscapeGraphProps> = ({
   useEffect(() => {
     if (!containerRef.current || !elements || elements.length === 0) return;
 
+    setSelectedNode(null);
     // Initialize Cytoscape
     setSelectedNode(null);
     const cy = cytoscape({
@@ -350,10 +351,15 @@ export const CytoscapeGraph: React.FC<CytoscapeGraphProps> = ({
         </button>
       </div>
 
-      <div className="absolute bottom-3 left-3 p-2 bg-slate-900/85 border border-slate-800 rounded-lg z-10 text-[11px] text-slate-300 flex items-center gap-3">
+      <div className="absolute bottom-3 left-3 p-2 bg-slate-900/85 border border-slate-800 rounded-lg z-10 text-[11px] text-slate-300 flex flex-wrap items-center gap-3 right-3 w-fit">
         <span>● Account</span>
         <span className="text-rose-400">◯ Target</span>
-        {positions.has('device') && <span>◆ Shared device</span>}
+        {elements.some((e) => e.classes?.includes('edge-suspicious')) && (
+          <span>Red arrow · Source flag</span>
+        )}
+        {elements.some((e) => e.data.type === 'Device') && (
+          <span>◆ Shared device</span>
+        )}
       </div>
       {/* Right Investigation Slide-Out Panel */}
       {selectedNode && (
@@ -420,7 +426,7 @@ export const CytoscapeGraph: React.FC<CytoscapeGraphProps> = ({
                         <span className="text-slate-400 capitalize">
                           {k.replace('_', ' ')}:
                         </span>
-                        <span className="font-mono text-slate-200 text-right truncate max-w-[150px]">
+                        <span className="font-mono text-slate-200 text-right break-all max-w-[150px]">
                           {String(v)}
                         </span>
                       </div>

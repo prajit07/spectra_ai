@@ -73,7 +73,27 @@ function validate(data){
 function setAnalysis(data,kind){const parsed=validate(data);analysis=parsed.data;transfers=parsed.tx;metrics={nodes:parsed.nodes,edges:parsed.edges};caseKind=kind;$("search").value="";messageKey="loaded";filter()}
 $("load-demo").addEventListener("click",async()=>{try{const res=await fetch("demo-analysis.json");if(!res.ok)throw Error();setAnalysis(await res.json(),"synthetic")}catch{writeMessage("error")}});
 $("import-button").addEventListener("click",()=>$("import-file").click());
-$("import-file").addEventListener("change",async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>128*1024*1024){writeMessage("tooLarge");return}setAnalysis(JSON.parse(await file.text()),"loaded")}catch{writeMessage("error")}finally{e.target.value=""}});
+$("import-file").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    if (file.size > 128 * 1024 * 1024) {
+      writeMessage("tooLarge");
+      return;
+    }
+    const data = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
+    if (data?.accounts && data?.transactions && !data.graph) {
+      const { datasetReport } = await import("./dataset.mjs");
+      setAnalysis(datasetReport(data), "loaded");
+    } else {
+      setAnalysis(data, "loaded");
+    }
+  } catch {
+    writeMessage("error");
+  } finally {
+    e.target.value = "";
+  }
+});
 $("clear-case").addEventListener("click",()=>{analysis=null;transfers=[];filtered=[];page=0;caseKind="";$("search").value="";writeMessage("cleared");render();$("load-demo").focus()});
 $("search").addEventListener("input",filter);$("previous").addEventListener("click",()=>{if(page>0){page--;render()}});$("next").addEventListener("click",()=>{if((page+1)*pageSize<filtered.length){page++;render()}});
 const selectors={language:"language",theme:"theme",textSize:"text-size",magnifierSize:"magnifier-size"};

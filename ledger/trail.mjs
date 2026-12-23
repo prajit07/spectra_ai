@@ -1,5 +1,6 @@
 // Browser port of the directed, breadth-first money trail in Prasanna-ETH/alphacoders.
 // Trace eligible chronological transfers. A transfer is counted at most once.
+import { dataset } from '../frontend/dataset.mjs';
 export const presets = [
   ['ACC-2847', 'Pass-through • Flagship'],
   ['ACC-7721', 'Layering • Layer 1'],
@@ -98,6 +99,31 @@ const push = (m, k, v) => {
   if (!m.has(k)) m.set(k, []);
   m.get(k).push(v);
 };
+function orderTransfers(inc, out) {
+  for (const a of out.values()) a.sort((a, b) => a.time - b.time);
+  for (const a of inc.values()) a.sort((a, b) => b.time - a.time);
+}
+export function indexDataset(data) {
+  const source = dataset(data),
+    out = new Map(),
+    inc = new Map();
+  for (const t of source.rows) {
+    t.time = Date.parse(t.timestamp);
+    t.complaints = source.byTransfer.get(t.id) || [];
+    push(out, t.from, t);
+    push(inc, t.to, t);
+  }
+  orderTransfers(inc, out);
+  return {
+    demo: false,
+    all: source.rows,
+    inc,
+    out,
+    accounts: [...source.accounts.keys()],
+    excluded: source.excluded,
+    source,
+  };
+}
 export function indexRows(rows, demo = false) {
   if (!Array.isArray(rows) || !rows.length || rows.length > 100000)
     throw Error('Provide 1 to 100,000 rows.');
@@ -152,8 +178,7 @@ export function indexRows(rows, demo = false) {
     push(inc, to, tx);
   }
   if (!all.length) throw Error('No completed transfers in this file.');
-  for (const a of out.values()) a.sort((a, b) => a.time - b.time);
-  for (const a of inc.values()) a.sort((a, b) => b.time - a.time);
+  orderTransfers(inc, out);
   return {
     demo,
     all,
@@ -234,8 +259,14 @@ export function trace(book, root, direction = 'BOTH', depth = 4, min = 0) {
               ? minutes(Math.abs(tx.time - prev.time))
               : null,
             cumulative_amount: total / 100,
-            is_complaint_linked: !!tx.complaint,
-            complaint_ids: tx.complaint ? [tx.complaint] : [],
+            type: tx.type,
+            layering_stage: tx.stage,
+            is_suspicious: tx.suspicious,
+            just_below_threshold: tx.below,
+            status: tx.status || 'COMPLETED',
+            is_complaint_linked: Boolean(tx.complaints?.length || tx.complaint),
+            complaint_ids:
+              tx.complaints ?? (tx.complaint ? [tx.complaint] : []),
           });
         }
       }
@@ -247,6 +278,12 @@ export function trace(book, root, direction = 'BOTH', depth = 4, min = 0) {
       a.timestamp.localeCompare(b.timestamp) ||
       a.transaction_id.localeCompare(b.transaction_id),
   );
+  // Return cumulative amounts in the order in which the investigator sees them.
+  let visiblePaise = 0;
+  for (const hop of hops) {
+    visiblePaise += Math.round(hop.amount * 100);
+    hop.cumulative_amount = visiblePaise / 100;
+  }
   return {
     root_account_id: root,
     direction,
@@ -259,23 +296,31 @@ export function trace(book, root, direction = 'BOTH', depth = 4, min = 0) {
     hops,
   };
 }
-export function graph(trail, demo) {
+export function graph(trail, demo, source = null) {
   const nodes = new Map(),
     pairs = new Map(),
     elements = [];
   const levels = new Map([[trail.root_account_id, 0]]);
-  for (const hop of [...trail.hops].sort(
-    (a, b) => a.hop_number - b.hop_number,
-  )) {
+  const ordered = [...trail.hops].sort((a, b) => a.hop_number - b.hop_number);
+  for (const hop of ordered) {
     const a = hop.source_account_id,
       b = hop.target_account_id;
     if (levels.has(a) && !levels.has(b)) levels.set(b, levels.get(a) + 1);
     else if (levels.has(b) && !levels.has(a)) levels.set(a, levels.get(b) - 1);
   }
-  for (const hop of trail.hops) {
+  // Keep the target and its nearest neighbours in view on dense traces.
+  if (ordered.length) nodes.set(trail.root_account_id, 'a0');
+  for (const hop of ordered) {
     const from = hop.source_account_id,
       to = hop.target_account_id;
-    if (nodes.size >= 45 && (!nodes.has(from) || !nodes.has(to))) continue;
+    if (
+      nodes.size +
+        Number(!nodes.has(from)) +
+        Number(from !== to && !nodes.has(to)) >
+      45
+    )
+      continue;
+    if (pairs.size >= 85 && (!nodes.has(from) || !nodes.has(to))) continue;
     if (!nodes.has(from)) nodes.set(from, 'a' + nodes.size);
     if (!nodes.has(to)) nodes.set(to, 'a' + nodes.size);
     const key = nodes.get(from) + '-' + nodes.get(to);
@@ -289,6 +334,7 @@ export function graph(trail, demo) {
       });
     const v = pairs.get(key);
     v.count++;
+    if (hop.is_suspicious) v.flagged = true;
     v.paise += Math.round(hop.amount * 100);
   }
   for (const [label, id] of nodes) {
@@ -303,15 +349,22 @@ export function graph(trail, demo) {
         label,
         details: {
           account_id: label,
+          ...(source
+            ? {
+                name: source.accounts.get(label)?.name || '—',
+                device: source.accounts.get(label)?.device || '—',
+                complaints: source.byAccount.get(label)?.length || 0,
+              }
+            : {}),
           role:
             label === trail.root_account_id ? 'Trace origin' : 'Counterparty',
         },
       },
     });
   }
-  for (const [id, { source, target, paise, count }] of pairs)
+  for (const [id, { source, target, paise, count, flagged }] of pairs)
     elements.push({
-      classes: 'edge-transfer',
+      classes: flagged ? 'edge-transfer edge-suspicious' : 'edge-transfer',
       data: {
         id,
         source,
@@ -320,6 +373,34 @@ export function graph(trail, demo) {
         amount: paise / 100,
       },
     });
+  if (source) {
+    let serial = 0;
+    for (const [device, ids] of source.devices) {
+      const visible = ids.filter((id) => nodes.has(id));
+      if (visible.length < 2) continue;
+      const id = 'hardware' + serial++;
+      elements.push({
+        classes: 'node-device',
+        data: {
+          id,
+          type: 'Device',
+          label: device,
+          layer: 0.5,
+          details: { device, accounts: ids.join(', ') },
+        },
+      });
+      for (const account of visible)
+        elements.push({
+          classes: 'edge-shares_device',
+          data: {
+            id: id + '-' + nodes.get(account),
+            source: nodes.get(account),
+            target: id,
+            label: '',
+          },
+        });
+    }
+  }
   if (demo && nodes.has('ACC-2847') && nodes.has('ACC-7721')) {
     elements.push({
       classes: 'node-device',

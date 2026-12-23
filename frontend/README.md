@@ -10,6 +10,8 @@ From the repository root on Windows:
 
 On Linux/macOS, use python3 in place of py. Open http://127.0.0.1:8080 in your browser. The server serves only the frontend folder. No external APIs, CDN, fonts, tracking, or network calls are needed.
 
+**Import analysis JSON** also accepts a raw synthetic file with `accounts`, `transactions` and `complaints`. The read-only viewer shows transfers and shared identifiers. Use the [transaction tracker](../ledger/README.md) to inspect individual complaints, source flags and time-ordered trails.
+
 Choose **Load synthetic example** to explore the demonstration. To view your own authorized analysis, first generate the graph result:
 
     py -m spectra.transaction_graph examples/synthetic_case.json --account DEMO-A > analysis.json

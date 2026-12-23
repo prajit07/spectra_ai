@@ -101,11 +101,6 @@ function Sheets({ d }) {
                   {t}
                 </div>
               ))}
-              <div className="evidenceRef">
-                {d.evidence.map((t, i) => (
-                  <div key={i}>{t}</div>
-                ))}
-              </div>
               <div className="signature">
                 {d.sign.map((t, i) => (
                   <div key={i}>{t}</div>

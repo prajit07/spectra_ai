@@ -17,7 +17,7 @@ def main():
     try:
         if args.input.stat().st_size > 128 * 1024 * 1024:
             raise ValueError("input exceeds 128 MiB")
-        data = CaseData.from_dict(json.loads(args.input.read_text(encoding="utf-8")))
+        data = CaseData.from_dict(json.loads(args.input.read_text(encoding="utf-8-sig")))
         graph = TransactionGraph(data, backend=args.backend, limits=Limits(max_depth=args.depth))
         output = {"graph": graph.cytoscape(), "components": graph.components(), "circular_flow_candidates": graph.circular_flow_candidates(), "shared_indicators": graph.shared_indicators()}
         if args.account:

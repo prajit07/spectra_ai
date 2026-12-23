@@ -104,6 +104,7 @@ class CaseData:
     case_id: str
     transactions: tuple[Transaction, ...]
     indicators: tuple[Indicator, ...]
+    account_ids: tuple[str, ...] = ()
 
     def __post_init__(self):
         if len(self.transactions) > MAX_TRANSACTIONS:
@@ -116,6 +117,9 @@ class CaseData:
                   max_indicators: int = MAX_INDICATORS) -> CaseData:
         if not isinstance(payload, Mapping):
             raise ValueError("case input must be an object")
+        if "accounts" in payload and "complaints" in payload:
+            from .dataset import read_dataset
+            return read_dataset(payload, max_records=max_records, max_indicators=max_indicators)
         case_id = identifier(payload.get("case_id"), "case_id")
         transactions = payload.get("transactions", [])
         indicators = payload.get("indicators", [])

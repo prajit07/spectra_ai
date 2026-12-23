@@ -23,9 +23,9 @@ For a local meeting backup, run `npm run build` followed by `npm run preview -- 
 
 ## Transaction tracking and notices
 
-Open **Transactions** in a second tab to follow the six preset scenarios or import a synthetic CSV. The [tracker guide](ledger/README.md) explains the controls, data format, source adaptation and limits. The older analysis JSON viewer is still available at `/reports/`.
+Open **Transactions** in a second tab to follow the six preset scenarios or choose **Import CSV / JSON** for up to 100,000 synthetic transfers. JSON files with `accounts`, `transactions` and `complaints` open directly in **All transfers**. The [tracker guide](ledger/README.md) explains the controls, data format, source adaptation and limits. The older analysis JSON viewer is still available at `/reports/`.
 
-Open **Notices** to see which cases can be drafted. A confirmed category, verified observation, remarks and a current sample capture are required. Enter issuing officer and recipient details or use the fictional example. The two-page preview updates while you type. Export an editable DOCX or use print to save a PDF. The form is held in memory for that review. Editing the decision, resetting, reloading or invalidating the review discards the draft. No delivery or signing tools are connected.
+Open **Notices** to see which cases can be drafted. A confirmed category, verified observation, remarks and a current sample capture are required. Enter issuing officer and recipient details or use the fictional example. The two-page preview updates while you type. The officer’s sign-off stays on the letter. Reviewer identity and time, capture timestamp and evidence digest stay in the investigation workspace. Export an editable DOCX or use print to save a PDF. The form is held in memory for that review. Editing the decision, resetting, reloading or invalidating the review discards the draft. No delivery or signing tools are connected.
 
 ## Fit to the problem statement
 

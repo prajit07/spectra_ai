@@ -310,13 +310,6 @@ dialog:has(.composer) .dialog-head {
 .letterpage th:last-child {
   width: 24%;
 }
-.evidenceRef {
-  border-top: 1px solid #222;
-  padding-top: 10px;
-  font:
-    12px/1.6 'Courier New',
-    monospace;
-}
 .signature {
   font-weight: 700;
   text-align: center;

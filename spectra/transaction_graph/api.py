@@ -8,22 +8,32 @@ from .models import MAX_TRANSACTIONS, MAX_INDICATORS
 router = APIRouter(prefix="/transaction-graph", tags=["Transaction intelligence"])
 
 
-class AnalysisRequest(BaseModel):
+class AnalysisOptions(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    case_id: str
     transactions: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_TRANSACTIONS)
-    indicators: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_INDICATORS)
     account_id: str | None = None
     direction: Literal["inbound", "outbound"] = "outbound"
     depth: int = Field(default=4, ge=1, le=8)
 
 
+class AnalysisRequest(AnalysisOptions):
+    case_id: str
+    indicators: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_INDICATORS)
+
+
+class DatasetRequest(AnalysisOptions):
+    name: str | None = None
+    case_id: str | None = None
+    accounts: list[dict[str, Any]] = Field(max_length=2 * MAX_TRANSACTIONS)
+    complaints: list[dict[str, Any]] = Field(max_length=MAX_INDICATORS)
+
+
 @router.post("/analyze")
-def analyze(request: AnalysisRequest):
+def analyze(request: AnalysisRequest | DatasetRequest):
     """For a trusted local host only; input must already be authorized and case-scoped."""
     try:
-        graph = TransactionGraph(CaseData.from_dict({"case_id": request.case_id, "transactions": request.transactions,
-                                                     "indicators": request.indicators}), limits=Limits(max_depth=request.depth))
+        case = CaseData.from_dict(vars(request))
+        graph = TransactionGraph(case, limits=Limits(max_depth=request.depth))
         result = {"graph": graph.cytoscape(), "components": graph.components(), "circular_flow_candidates": graph.circular_flow_candidates(), "shared_indicators": graph.shared_indicators()}
         if request.account_id is not None:
             result["profile"] = graph.account_profile(request.account_id)

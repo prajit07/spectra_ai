@@ -1,6 +1,6 @@
 """Exercise synthetic data only. Run against a local preview server."""
 from playwright.sync_api import sync_playwright
-import os, sys
+import json, os, sys
 from pathlib import Path
 from zipfile import ZipFile
 from tempfile import TemporaryDirectory
@@ -74,13 +74,20 @@ with sync_playwright() as p, TemporaryDirectory() as folder:
     click('Preview notice')
     click('Next page')
     assert 'item/3' in page.locator('[data-sheet="2"]').inner_text()
+    def check_letter(text):
+        assert 'K. Test' in text
+        for tag in ('Reviewed by','SHA-256','Capture ','capture time','digest of the image','Demo officer'):
+            assert tag not in text, tag
+    check_letter(page.locator('.paperscroll').inner_text())
     with ZipFile(download('DOCX')) as doc:
+        check_letter(doc.read('word/document.xml').decode('utf8'))
         assert b'K. Test' in doc.read('word/document.xml')
         assert b'item/3' in doc.read('word/document.xml')
         assert b'NCRP-26041' in doc.read('word/document.xml')
     page.evaluate('window.print=()=>{}')
     click('Print / Save PDF')
     assert 'NCRP-26041' in page.locator('#printable').text_content()
+    check_letter(page.locator('#printable').text_content())
     assert len(page.pdf()) > 2000
     close()
     click('Monitoring')
@@ -136,10 +143,40 @@ with sync_playwright() as p, TemporaryDirectory() as folder:
     page.locator('input[type=file]').set_input_files(demo)
     contains('Session import')
     click('Reset')
+    raw = {
+        'accounts': [{'id':'S1','name':'Test sender'}, {'id':'R1','name':'Test recipient'}],
+        'transactions': [{'id':'T01','sender':'S1','receiver':'R1','amount_paise':12345,
+                         'channel':'UPI','timestamp':'2026-01-01T05:31:00+05:30','is_suspicious':True}],
+        'complaints': [{'id':'C01','account':'R1','transfer':'T01','amount_lost_inr':120},
+                       {'id':'C02','account':'S1','transfer':None}]
+    }
+    fixture=Path(folder)/'test.json'
+    fixture.write_text(json.dumps(raw),encoding='utf8')
+    page.locator('input[type=file]').set_input_files(fixture)
+    contains('₹123.45')
+    contains('Status unspecified for 1')
+    click('T01')
+    click('C01')
+    contains('Reported loss · ₹120')
+    close()
+    click('Complaints')
+    page.get_by_label('Filter complaints').select_option('account')
+    click('C02')
+    contains('No transfer reference supplied')
+    click('Trace this account')
+    assert page.locator('#target').input_value()=='S1'
+    assert 'UNSPECIFIED' in download('Export trail').read_text(encoding='utf8')
+    page.locator('input[type=file]').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':b'{}'})
+    contains('Current dataset unchanged')
+    click('All transfers')
+    contains('T01')
     page.set_viewport_size({'width':390,'height':844})
     assert page.evaluate('document.body.scrollWidth<=innerWidth')
     page.goto(page.url.split('/ledger/')[0]+'/reports/')
     click('Load synthetic example')
     page.locator('#clear-case:enabled').wait_for()
+    page.locator('#import-file').set_input_files(fixture)
+    page.locator('#count-transfers:text-is("1")').wait_for()
+    contains('T01')
     assert not errors, errors
     print('Jury workflow passed.')

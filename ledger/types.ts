@@ -8,6 +8,11 @@ export interface MoneyTrailHop {
   amount: number;
   timestamp: string;
   channel: string;
+  status: string;
+  type?: string;
+  layering_stage?: string;
+  is_suspicious?: boolean | null;
+  just_below_threshold?: boolean | null;
   time_elapsed_minutes?: number;
   cumulative_amount: number;
   is_complaint_linked: boolean;

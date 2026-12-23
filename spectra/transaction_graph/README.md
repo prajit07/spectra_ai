@@ -16,7 +16,15 @@ For optional API tests:
 
 The transaction graph engine and CLI use only the Python standard library. The API is optional. The explicit CLI option --backend python remains supported; auto is a compatibility alias for the same engine.
 
-## Input contract
+## Import a JSON account ledger
+
+For the [three-collection JSON format](../../ledger/README.md#import-a-json-dataset), pass the original synthetic file to the same CLI or pass its object to `CaseData.from_dict` or the local analysis route. The CLI accepts a UTF-8 BOM.
+
+    python -m spectra.transaction_graph dataset.json > analysis.json
+
+Each `amount_paise` is already in INR minor units. For these files, the graph includes records without a status as `UNSPECIFIED` and counts them separately in `unspecified_transfers`. Settlement remains unverified. Explicit non-completed statuses are excluded. Each transfer retains all matching complaint IDs, the payment type and source labels. Each complaint creates an account association, including those with a null transfer. The graph uses only account IDs, nonempty device identifiers and complaint IDs for these associations. The separate 50,000-indicator limit applies to device and complaint associations combined. The browser tracker provides the detailed complaint view.
+
+## Normalized input contract
 
 Each request represents exactly one authorized case, using opaque or pseudonymized account IDs, explicit time zones, currency and provenance. Source references should identify locally preserved evidence records rather than embed personally identifiable data.
 
@@ -66,7 +74,7 @@ The included regression suite covers exactly 100,000 transactions, 100,001 accou
 ## Analysis outputs
 
 - Directed transfer multigraph preserving parallel edges and exact monetary values.
-- Weak components of completed transfers and strongly connected groups (structural cycle candidates).
+- Weak components of eligible transfers and strongly connected groups (structural cycle candidates).
 - Bounded, strictly chronological same-currency candidate paths in either direction.
 - Per-account fan-in, fan-out, receipt and transfer counts, currency volumes, complaint links, and rapid receipt-to-next-transfer timing features.
 - Shared-indicator groups with distinct evidence references per account.

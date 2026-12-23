@@ -19,6 +19,66 @@ def graph(records=(), indicators=(), **kwargs):
     return TransactionGraph(data, **kwargs)
 
 
+def dataset_fixture():
+    return {
+        "name": "Training",
+        "accounts": [{"id": "A", "device": "D1"}, {"id": "B", "device": "D1"},
+                     {"id": "C", "device": None}, {"id": "D", "device": None}],
+        "transactions": [
+            {"id": "X", "sender": "A", "receiver": "B", "amount_paise": 12345,
+             "timestamp": "2026-01-01T05:31:00+05:30", "channel": "UPI", "is_suspicious": True,
+             "layering_stage": "Placement", "type": "P2P", "just_below_threshold": True},
+            {"id": "Y", "sender": "B", "receiver": "C", "amount_paise": 100,
+             "timestamp": "2026-01-01T00:05:00Z", "channel": "IMPS", "status": "FAILED"}],
+        "complaints": [{"id": "C1", "account": "A", "transfer": "X"},
+                       {"id": "C2", "account": "B", "transfer": "X"},
+                       {"id": "C3", "account": "B", "transfer": None}]
+    }
+
+
+class DatasetTests(unittest.TestCase):
+    def test_direct_import(self):
+        g = TransactionGraph(CaseData.from_dict(dataset_fixture()))
+        self.assertEqual(g.accounts, ["A", "B", "C", "D"])
+        self.assertEqual(len(g.shared_indicators()), 1)
+        self.assertEqual(g.account_profile("B")["complaint_ids"], ["C2", "C3"])
+        self.assertEqual(g.trace("A")["unique_transfer_totals_minor"], {"INR": 12345})
+        result = g.cytoscape()
+        self.assertEqual(result["summary"]["completed_transfers"], 0)
+        self.assertEqual(result["summary"]["unspecified_transfers"], 1)
+        self.assertEqual(result["summary"]["excluded_noncompleted"], 1)
+        edges = [e["data"] for e in result["elements"] if e["data"]["type"] == "transfer"]
+        self.assertEqual(len(edges), 1)
+        self.assertEqual(edges[0]["complaint_ids"], ["C1", "C2"])
+        self.assertTrue(edges[0]["is_suspicious"])
+        self.assertEqual(edges[0]["status"], "UNSPECIFIED")
+        self.assertEqual(len(graph([tx("X", "A", "B", 0, status="UNSPECIFIED")]).transactions), 0)
+
+    def test_invalid_dataset(self):
+        for key, field, value in [("transactions", "amount_paise", 0.1), ("transactions", "sender", "unknown"),
+                                  ("transactions", "id", "Y"), ("complaints", "transfer", "unknown"),
+                                  ("complaints", "account", "C"), ("transactions", "is_suspicious", 1)]:
+            data = dataset_fixture()
+            data[key][0][field] = value
+            with self.assertRaises(ValueError):
+                CaseData.from_dict(data)
+        with self.assertRaises(ValueError):
+            CaseData.from_dict(dataset_fixture(), max_indicators=4)
+
+    @unittest.skipUnless(find_spec("fastapi") and find_spec("httpx"), "optional API dependencies not installed")
+    def test_dataset_api(self):
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+        from spectra.transaction_graph.api import router
+        app = FastAPI()
+        app.include_router(router)
+        with TestClient(app) as client:
+            payload = dict(dataset_fixture(), account_id="A")
+            result = client.post("/transaction-graph/analyze", json=payload)
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json()["trace"]["unique_transfer_totals_minor"], {"INR": 12345})
+
+
 class TransactionTests(unittest.TestCase):
     def test_exact_money(self):
         self.assertEqual(minor_units("0.10", "INR"), 10)

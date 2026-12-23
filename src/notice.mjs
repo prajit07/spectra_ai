@@ -139,9 +139,6 @@ export function noticeModel(c, r, hash, f) {
       'The investigator recorded the following observations after examining the material in this case. ' +
         r.flags.join('. ') +
         '. These observations require independent assessment. They do not establish identity or liability.',
-      'The recorded material concerns ' +
-        c.domain +
-        '. The capture time and the digest of the image reviewed are listed below so that the record can be compared with the copy held by the issuing office.',
       'AND WHEREAS the reported content may be hosted or made available through ' +
         recipient +
         ', the designated team is requested to check the specific locations identified in this reference.',
@@ -150,11 +147,6 @@ export function noticeModel(c, r, hash, f) {
       'Please quote the letter and complaint numbers in any response to ' +
         get('email', 'Official email') +
         '. If the listed material is unavailable, please indicate the outcome of your review.',
-    ],
-    evidence: [
-      'Reviewed by  ' + r.reviewer + '     •     ' + r.time,
-      'Capture  ' + c.site.time,
-      'SHA-256  ' + hash,
     ],
     sign: ['(' + officer + ')', rank, office],
     footer:
@@ -185,7 +177,6 @@ export async function asWord(d) {
       after = 205,
       underline = false,
       indent = 0,
-      mono = false,
     } = options;
     return new Paragraph({
       alignment: align,
@@ -199,7 +190,7 @@ export async function asWord(d) {
               text: line,
               bold,
               size,
-              font: mono ? 'Courier New' : 'Times New Roman',
+              font: 'Times New Roman',
               break: i ? 1 : 0,
               ...(underline ? { underline: {} } : {}),
             }),
@@ -275,9 +266,6 @@ export async function asWord(d) {
     mark(2),
     ...(d.rows.length > 2 ? [links(d.rows.slice(2))] : []),
     ...d.continuation.map((t, i) => p(t, { before: i === 0 ? 165 : 0 })),
-    ...d.evidence.map((t) =>
-      p(t, { size: 17, after: 25, align: A.LEFT, mono: true }),
-    ),
     p('________________________', { align: A.RIGHT, before: 380, after: 30 }),
     ...d.sign.map((t) => p(t, { ...center, align: A.RIGHT })),
     p(d.footer, { size: 17, before: 200, align: A.CENTER }),

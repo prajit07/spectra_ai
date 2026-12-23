@@ -21,7 +21,15 @@ import {
   recipientSample,
   asWord,
 } from '../src/notice.mjs';
-import { indexRows, trace, graph, sample, presets } from '../ledger/trail.mjs';
+import { datasetReport } from '../frontend/dataset.mjs';
+import {
+  indexDataset,
+  indexRows,
+  trace,
+  graph,
+  sample,
+  presets,
+} from '../ledger/trail.mjs';
 import { records, sha } from '../src/io.js';
 const index = buildIndex(SEED);
 const first = analyze(SEED[0], index);
@@ -163,7 +171,18 @@ test('officer and recipient are separate, placeholders block export', async () =
   const model = noticeModel(first, review, 'testhash', fields);
   assert.match(model.sign[0], /Kavya/);
   assert.ok(model.head.join(' ').includes(fields.email));
-  assert.ok(model.evidence[0].includes(review.reviewer));
+  assert.equal('evidence' in model, false);
+  const content = JSON.stringify(model);
+  for (const item of [
+    review.reviewer,
+    first.site.time,
+    'testhash',
+    'Reviewed by',
+    'SHA-256',
+    'capture time',
+  ])
+    assert.ok(!content.includes(item));
+  assert.ok(content.includes(fields.name));
   assert.ok((await asWord(model)).size > 1000);
   assert.equal(
     ready({ ...fields, links: [{ url: 'javascript:demo', remark: 'bad' }] }),
@@ -229,4 +248,132 @@ test('transaction browser model indexes 100,000 rows and caps the graph', () => 
   assert.equal(t.total_flow_amount, 1000);
   assert.ok(graph(t, false).limited);
   assert.throws(() => indexRows([...many, record]));
+});
+
+function syntheticImport() {
+  return {
+    name: 'Synthetic test',
+    accounts: [
+      { id: 'A', name: 'Demo A', device: 'D1' },
+      { id: 'B', device: 'D1' },
+      { id: 'C', device: null },
+      { id: 'D', device: null },
+    ],
+    transactions: [
+      {
+        id: 't2',
+        sender: 'B',
+        receiver: 'C',
+        amount_paise: 10000,
+        timestamp: '2026-01-01T00:03:00Z',
+        channel: 'UPI',
+        type: 'P2P',
+        layering_stage: 'Normal',
+        is_suspicious: false,
+      },
+      {
+        id: 't1',
+        sender: 'A',
+        receiver: 'B',
+        amount_paise: 12345,
+        timestamp: '2026-01-01T05:31:00+05:30',
+        channel: 'UPI',
+        type: 'P2P',
+        layering_stage: 'Placement',
+        is_suspicious: true,
+        just_below_threshold: true,
+      },
+    ],
+    complaints: [
+      { id: 'c1', account: 'A', transfer: 't1', amount_lost_inr: 123 },
+      { id: 'c2', account: 'B', transfer: 't1' },
+      { id: 'c3', account: 'B', transfer: null },
+    ],
+  };
+}
+test('raw JSON keeps correct denominations, offsets, device groups and complaint cardinality', () => {
+  const input = syntheticImport(),
+    book = indexDataset(input),
+    source = book.source;
+  assert.deepEqual(source.stats, {
+    paise: 22345,
+    suspicious: 1,
+    below: 1,
+    unspecified: 2,
+    linked: 2,
+    shared: 1,
+  });
+  assert.equal(source.devices.size, 1);
+  assert.equal(source.complaints.get('c1').loss, 123);
+  assert.deepEqual(source.byAccount.get('B'), ['c2', 'c3']);
+  assert.equal(source.byTransfer.size, 1);
+  const trail = trace(book, 'A', 'OUTBOUND');
+  assert.equal(trail.total_flow_amount, 223.45);
+  assert.equal(trail.hops_count, 2);
+  const [one, two] = trail.hops;
+  assert.deepEqual(one.complaint_ids, ['c1', 'c2']);
+  assert.equal(one.status, 'UNSPECIFIED');
+  assert.equal(one.amount, 123.45);
+  assert.equal(one.is_suspicious, true);
+  assert.equal(one.layering_stage, 'Placement');
+  assert.equal(two.time_elapsed_minutes, 2);
+  assert.deepEqual(two.complaint_ids, []);
+  const g = graph(trail, false, source);
+  assert.equal(g.elements.filter((e) => e.classes === 'node-device').length, 1);
+  assert.equal(
+    g.elements.filter((e) => e.classes.includes('edge-suspicious')).length,
+    1,
+  );
+  const report = datasetReport(input);
+  assert.equal(report.shared_indicators.length, 1);
+  assert.equal(
+    report.graph.elements.find((e) => e.data.id === 'transfer:t1').data
+      .amount_minor,
+    12345,
+  );
+  assert.equal(
+    report.graph.elements.filter((e) => e.data.type === 'complaint').length,
+    3,
+  );
+});
+test('raw JSON rejects malformed records and dangling references before import', () => {
+  for (const edit of [
+    (x) => x.transactions.push(x.transactions[0]),
+    (x) => x.accounts.push(x.accounts[0]),
+    (x) => x.complaints.push(x.complaints[0]),
+    (x) => (x.transactions[0].amount_paise = 1.234),
+    (x) => (x.transactions[0].timestamp = '2026-01-01T08:00:00'),
+    (x) => (x.transactions[0].receiver = 'missing'),
+    (x) => (x.transactions[0].currency = 'USD'),
+    (x) => (x.transactions[0].is_suspicious = 'true'),
+    (x) => (x.complaints[0].account = 'D'),
+    (x) => (x.complaints[0].transfer = 'unknown'),
+    (x) => (x.complaints[1].account = 'missing'),
+    (x) => (x.complaints[0].amount_lost_inr = -1),
+    (x) => (x.accounts = null),
+  ]) {
+    const input = syntheticImport();
+    edit(input);
+    assert.throws(() => indexDataset(input));
+  }
+  const input = syntheticImport();
+  input.transactions[1].status = 'FAILED';
+  const book = indexDataset(input);
+  assert.equal(book.all.length, 1);
+  assert.equal(book.excluded, 1);
+  assert.equal(book.source.stats.paise, 10000);
+  assert.equal(book.source.complaints.size, 3);
+});
+test('JSON tracker accepts 100,000 unique transfers, rejects the next record', () => {
+  const input = syntheticImport();
+  input.complaints = [];
+  input.transactions = Array.from({ length: 100000 }, (_, i) => ({
+    ...input.transactions[0],
+    id: 'row-' + i,
+  }));
+  const book = indexDataset(input);
+  assert.equal(book.all.length, 100000);
+  assert.equal(book.source.stats.paise, 1000000000);
+  input.transactions.push({ ...input.transactions[0], id: 'extra' });
+  assert.throws(() => indexDataset(input), /transactions/);
 });

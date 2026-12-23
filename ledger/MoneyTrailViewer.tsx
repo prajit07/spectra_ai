@@ -128,6 +128,7 @@ export const MoneyTrailViewer: React.FC<MoneyTrailViewerProps> = ({
                       Layer {hop.hop_number} Hop
                     </span>
                     <span className="text-xs font-mono text-slate-400">
+                      {hop.type && hop.type + ' / '}
                       {hop.channel} · {hop.transaction_id}
                     </span>
                   </div>
@@ -165,6 +166,19 @@ export const MoneyTrailViewer: React.FC<MoneyTrailViewerProps> = ({
                 </div>
 
                 {/* Sender -> Receiver Flow Details */}
+                {(hop.layering_stage ||
+                  hop.is_suspicious ||
+                  hop.just_below_threshold) && (
+                  <div className="tagline mb-3">
+                    {hop.layering_stage && <span>{hop.layering_stage}</span>}
+                    {hop.is_suspicious && (
+                      <span className="warn">Flagged in source</span>
+                    )}
+                    {hop.just_below_threshold && (
+                      <span className="caution">Below threshold</span>
+                    )}
+                  </div>
+                )}
                 <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-4">
                   {/* Sender */}
                   <div className="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800/80">
@@ -215,7 +229,11 @@ export const MoneyTrailViewer: React.FC<MoneyTrailViewerProps> = ({
                     <div className="flex items-center gap-1.5">
                       <FileWarning className="w-3.5 h-3.5 text-red-400 shrink-0" />
                       <span>
-                        Linked complaint: {hop.complaint_ids.join(', ')}
+                        Linked{' '}
+                        {hop.complaint_ids.length === 1
+                          ? 'complaint'
+                          : 'complaints'}{' '}
+                        · {hop.complaint_ids.join(', ')}
                       </span>
                     </div>
                     <Link
@@ -223,7 +241,10 @@ export const MoneyTrailViewer: React.FC<MoneyTrailViewerProps> = ({
                       ids={hop.complaint_ids}
                       className="underline text-[11px] hover:text-red-200"
                     >
-                      View complaint
+                      View{' '}
+                      {hop.complaint_ids.length === 1
+                        ? 'complaint'
+                        : 'complaints'}
                     </Link>
                   </div>
                 )}
