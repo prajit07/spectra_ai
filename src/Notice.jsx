@@ -19,6 +19,7 @@ import {
   officerSample,
   recipientSample,
   draftMark,
+  letterhead,
   columns,
   ready,
   noticeModel,
@@ -60,7 +61,12 @@ function Sheets({ d }) {
           {n === 1 ? (
             <>
               <div className="headings">
-                <img alt="SPECTRA AI" src="/mark.svg" />
+                <img
+                  src={letterhead.src}
+                  alt={letterhead.alt}
+                  width={letterhead.size}
+                  height={letterhead.size}
+                />
                 {d.head.map((t, i) => (
                   <div key={i}>{t}</div>
                 ))}
@@ -198,7 +204,9 @@ export default function Notice({ c, review, evidence, log, drafts }) {
     error('');
     try {
       if (docx) {
-        const file = await asWord(d);
+        const image = await fetch(letterhead.src);
+        if (!image.ok) throw Error('Could not load the letterhead emblem.');
+        const file = await asWord(d, await image.arrayBuffer());
         if (!viewer.current?.isConnected) return;
         save(file, 'draft-' + c.id + '.docx');
       } else {
@@ -208,7 +216,8 @@ export default function Notice({ c, review, evidence, log, drafts }) {
             node.cloneNode(true),
           ),
         );
-        window.print();
+        await output.querySelector('.headings img').decode();
+        if (viewer.current?.isConnected && output.childElementCount) window.print();
       }
       log(
         'Training draft export requested · ' + (docx ? 'DOCX' : 'Print / PDF'),

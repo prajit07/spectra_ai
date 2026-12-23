@@ -48,6 +48,11 @@ export function initialNotice(c, r) {
 export const noticeTitle =
   '(Notice under Section 79(3)(b) of the Information Technology Act, 2000)';
 export const draftMark = 'TRAINING DRAFT   /   UNSIGNED   /   NOT FOR ISSUE';
+export const letterhead = {
+  src: new URL('./assets/notice-emblem.png', import.meta.url).href,
+  alt: 'Tamil Nadu Police Cyber Crime Wing emblem',
+  size: 84,
+};
 export function ready(form) {
   const required = [
     'name',
@@ -154,10 +159,11 @@ export function noticeModel(c, r, hash, f) {
   };
 }
 export const columns = ['Sr. No.', 'PROBLEMATIC LINK', 'REMARK'];
-export async function asWord(d) {
+export async function asWord(d, emblemBytes) {
   const {
     Document,
     Paragraph,
+    ImageRun,
     TextRun,
     Table,
     TableRow,
@@ -245,7 +251,19 @@ export async function asWord(d) {
     p(n + '     ·     ' + draftMark, { ...center, size: 18, after: 180 });
   const first = [
     mark(1),
-    p('SPECTRA AI', { ...center, size: 22, after: 100 }),
+    new Paragraph({
+      alignment: A.CENTER,
+      spacing: { before: 0, after: 90 },
+      keepNext: true,
+      children: [
+        new ImageRun({
+          type: 'png',
+          data: emblemBytes,
+          transformation: { width: letterhead.size, height: letterhead.size },
+          altText: { name: letterhead.alt, description: letterhead.alt },
+        }),
+      ],
+    }),
     ...d.head.map((t) => p(t, center)),
     table([['Letter No. ' + d.letter, 'Date  ' + d.date]], [68, 32], true),
     p(d.title, { ...center, underline: true, before: 170, after: 180 }),

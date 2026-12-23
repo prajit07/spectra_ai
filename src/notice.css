@@ -237,9 +237,8 @@ dialog:has(.composer) .dialog-head {
 }
 .headings img {
   display: block;
-  height: 47px;
-  margin: 0 auto 9px;
-  filter: brightness(0);
+  margin: 0 auto 6px;
+  object-fit: contain;
 }
 .refline {
   border-block: 1.3px solid #111;

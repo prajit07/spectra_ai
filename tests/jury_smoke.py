@@ -72,6 +72,13 @@ with sync_playwright() as p, TemporaryDirectory() as folder:
         click('Add link')
         page.get_by_label('URL '+str(i),exact=True).fill('https://demo.test/item/'+str(i))
     click('Preview notice')
+    emblem = 'Tamil Nadu Police Cyber Crime Wing emblem'
+    def check_emblem(container):
+        logo = page.locator(container).get_by_alt_text(emblem, exact=True)
+        assert logo.count() == 1
+        assert logo.evaluate('img => img.complete && img.naturalWidth === 225 && img.naturalHeight === 225 && getComputedStyle(img).filter === "none"')
+        assert not page.locator(container + ' img[src="/mark.svg"]').count()
+    check_emblem('.paperscroll')
     click('Next page')
     assert 'item/3' in page.locator('[data-sheet="2"]').inner_text()
     def check_letter(text):
@@ -81,6 +88,12 @@ with sync_playwright() as p, TemporaryDirectory() as folder:
     check_letter(page.locator('.paperscroll').inner_text())
     with ZipFile(download('DOCX')) as doc:
         check_letter(doc.read('word/document.xml').decode('utf8'))
+        xml = doc.read('word/document.xml')
+        assert emblem.encode() in xml and b'SPECTRA AI' not in xml
+        assert b'<a:blip r:embed=' in xml
+        images = [name for name in doc.namelist() if name.startswith('word/media/') and name.endswith('.png')]
+        assert len(images) == 1
+        assert doc.read(images[0]) == (Path(__file__).resolve().parents[1] / 'src/assets/notice-emblem.png').read_bytes()
         assert b'K. Test' in doc.read('word/document.xml')
         assert b'item/3' in doc.read('word/document.xml')
         assert b'NCRP-26041' in doc.read('word/document.xml')
@@ -88,6 +101,7 @@ with sync_playwright() as p, TemporaryDirectory() as folder:
     click('Print / Save PDF')
     assert 'NCRP-26041' in page.locator('#printable').text_content()
     check_letter(page.locator('#printable').text_content())
+    check_emblem('#printable')
     assert len(page.pdf()) > 2000
     close()
     click('Monitoring')

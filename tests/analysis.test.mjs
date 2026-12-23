@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {
   SEED,
@@ -16,6 +17,7 @@ import {
 import {
   noticeModel,
   initialNotice,
+  letterhead,
   ready,
   officerSample,
   recipientSample,
@@ -183,7 +185,8 @@ test('officer and recipient are separate, placeholders block export', async () =
   ])
     assert.ok(!content.includes(item));
   assert.ok(content.includes(fields.name));
-  assert.ok((await asWord(model)).size > 1000);
+  const emblem = await readFile(new URL(letterhead.src));
+  assert.ok((await asWord(model, emblem)).size > emblem.length);
   assert.equal(
     ready({ ...fields, links: [{ url: 'javascript:demo', remark: 'bad' }] }),
     false,
