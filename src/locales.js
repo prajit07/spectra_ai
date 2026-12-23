@@ -6,6 +6,7 @@ export const languages = {
   ml: 'മലയാളം',
 };
 const dict = {
+  Notices: ['அறிவிப்புகள்', 'नोटिस', 'నోటీసులు', 'നോട്ടീസുകൾ'],
   'Ask SPECTRA': [
     'SPECTRA-வைக் கேள்',
     'SPECTRA से पूछें',

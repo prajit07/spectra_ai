@@ -6,7 +6,7 @@
 
 ## Before sharing your screen
 
-Open the app in a recent desktop Chromium browser. Use a window around 1366 × 768 or larger. Choose English and light mode for this walkthrough. Run **Run analysis** once while connected to load the OCR assets, then use **Reset demo → Restore sample cases**. Share the browser tab. Use only the synthetic demonstration records. Resetting clears session work and keeps appearance preferences.
+Open the app in a recent desktop Chromium browser. Use a window around 1366 × 768 or larger. Choose English and light mode for this walkthrough. Run **Run analysis** once while connected to load the OCR assets, then use **Reset demo → Restore sample cases**. Share the application window so switching to the transaction tab stays visible. Use only the synthetic demonstration records. Resetting clears session work and keeps appearance preferences.
 
 For a local fallback after installing dependencies, run `npm run build` and `npm run preview -- --host 127.0.0.1`. Leave that terminal running. Open the address printed in the terminal. This serves all scripts, fonts, recognition models and samples locally. Visit the local copy once before the meeting.
 
@@ -20,7 +20,7 @@ For a local fallback after installing dependencies, run `npm run build` and `npm
 | 1:25 | Open **Risk breakdown**. | “Four payment flags total 80. Five of six assessed website checks give 83% by count and 90 out of 100 by weight. A score sets review priority. It cannot establish guilt.” |
 | 1:55 | Choose **Complaint → Open evidence → Verify integrity**. Use **Read image** to show raw text and the decoded QR if time permits. | “This is a synthetic capture. SHA-256 checks the bytes against this session’s digest. The QR decoder never opens a payment app. The beneficiary still needs independent verification.” |
 | 2:30 | **Review case**. Select **Confirmed**, tick **Reused payment ID** and enter “The same identifier occurs in three records. Beneficiary ownership remains unverified.” Save. | “The officer can correct the category, defer or reject. I’m confirming that I observed the repeated identifier. The model cannot send a notice.” |
-| 3:00 | Open **Draft notice** and show the hash, reviewed observations and training banner. Close. Open **Complaint inbox → Export** for CSV or XLSX. | “The draft contains only the flags I accepted. It is editable, printable and has no legal effect. The team can also export the entire queue.” |
+| 3:00 | Choose **Draft notice → Fill demo officer and recipient**. Edit the officer name and show the sign-off on page 2. Close. Open **Complaint inbox → Export** for CSV or XLSX. | “The draft contains only the flags I accepted. It is editable, printable and has no legal effect. The team can also export the entire queue.” |
 | 3:25 | Open **Monitoring → Replay check** on Northstar. Click its domain to return. | “In the next simulated capture, orbit47 changes to orbit52. The baseline stays intact and approval is invalidated. The previous decision cannot authorize a draft on changed evidence.” |
 | 3:45 | Via the case switcher choose **secure-login.test → Run analysis**. | “Here the capture stopped at CAPTCHA. Payment risk stays unknown. The system records the gap and returns the decision to a human.” |
 
@@ -42,10 +42,18 @@ For a local fallback after installing dependencies, run `npm run build` and `npm
 
 **How can I prove it accepts an unseen complaint?** In **Import complaints**, download the synthetic sample CSV, choose it and open the result. A new ID links through orbit47. No snapshot is invented for the new domain. Restore the sample cases before repeating the main walkthrough.
 
-**Can it scale?** The separate Python engine accepts 100,000 transfers per case. The browser takes 2,000 additional complaints per session, up to 5 MiB per file. These are different workloads. Use **Transactions → Load synthetic example** for the separate ledger. Avoid claiming a production throughput figure.
+**Can it scale?** The separate Python engine accepts 100,000 transfers per case. The browser takes 2,000 additional complaints per session, up to 5 MiB per file. These are different workloads. Choose **Transactions** to open the separate tracker with the example already loaded. Avoid claiming a production throughput figure.
 
 **How does the system handle changing evidence?** Replay compares a second prepared payment ID with the baseline. **Start checks** runs this same comparison every 30 seconds while the tab is open. The test has two prepared changes and records each once. A durable scheduler, fresh evidence, protected storage, authorised feeds and a signed audit history are required for an operational rollout.
 
 **How reliable is OCR?** Five language datasets are bundled. The user selects English or an Indic language with English. The independent QR check helps expose transcription errors. Real-world accuracy, handwriting and noisy scans require evaluation. An exact text match still cannot establish ownership.
 
 **What should we measure in a pilot?** Track median review time, precision and recall per indicator type and language, OCR character errors, incorrect links per case, evidence coverage and officer overrides. Start with blinded, labelled synthetic or approved cases and compare against manual review.
+
+## Optional demonstration of the two revised modules
+
+**Money trail, 45 seconds.** Open [Transactions](https://spectra-ai-investigations.vercel.app/ledger/) in the second tab. Keep ACC-2847 selected. Choose **Inflow Origin Sources Only** to see six deposits totalling ₹3,20,000. Restore **Bidirectional**, then select **Network graph**. Follow ACC-2847 → ACC-7721 → ACC-1029 → ACC-9904. Select the shared device. A shared fingerprint is a lead for review. The outgoing layers carry ₹3,04,000, ₹2,91,200 and ₹2,81,600. Gross movement of ₹11,96,800 includes the value at each layer. Do not describe that sum as a loss. Use ACC-3106 to show a cycle or ACC-3107 to show a distribution pattern.
+
+**Officer preview, 45 seconds.** Return to the original investigation tab. Choose **Notices → Review case** for Northstar. Confirm a supported observation, enter a remark and save. Open **Draft notice** for that row. Use the fictional details shortcut, change the officer name and inspect both pages. Recipient, subject, reference number, grounds, requested action and per-link remarks remain editable. If you add a third sample link it appears on page two. Choose **Print / Save PDF** to preserve the preview layout or **DOCX** for editing. Close the dialog and reopen the same draft without reloading to show how the session retains edits.
+
+The review gate demonstrates a workflow. The public demonstration has no accounts, dispatch integration, official seal, signing key or operational authority. The template requires independent legal and procedural approval before any operational use.

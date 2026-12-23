@@ -2,7 +2,7 @@
 
 **Investigate a complaint, find related reports and review the underlying evidence.**
 
-[Four-minute jury walkthrough](docs/JURY.md) · [Python transaction engine](spectra/transaction_graph/README.md) · [Ledger interface](frontend/README.md)
+[Live demo](https://spectra-ai-investigations.vercel.app/) · [Transaction tracking](https://spectra-ai-investigations.vercel.app/ledger/) · [Four-minute jury walkthrough](docs/JURY.md) · [Python transaction engine](spectra/transaction_graph/README.md) · [Ledger interface](frontend/README.md)
 
 The working MVP starts on a fictional investment complaint. Follow `orbit47@demo` to two related complaints, compare website and payment risks, verify the image and record an officer decision. The **Demo guide** in the sidebar walks through the case. **Reset demo** restores all six samples.
 
@@ -19,7 +19,13 @@ npm run dev
 
 For a local meeting backup, run `npm run build` followed by `npm run preview -- --host 127.0.0.1` and open the displayed local URL. The build copies five OCR datasets and the separate ledger into the static output. The trained data and scripts are served from the same origin. No API keys or model service are required.
 
-**Vercel** uses the repository root, Vite, `npm ci`, `npm run build` and `dist`. The root opens the investigation and `/ledger/` opens the separate transaction viewer. The Python engine runs separately on a local machine. Deployment configuration is in [vercel.json](vercel.json).
+**Vercel** uses the repository root, Vite, `npm ci`, `npm run build` and `dist`. The root opens the investigation and `/ledger/` opens the separate transaction tracker. The Python engine runs separately on a local machine. Deployment configuration is in [vercel.json](vercel.json).
+
+## Transaction tracking and notices
+
+Open **Transactions** in a second tab to follow the six preset scenarios or import a synthetic CSV. The [tracker guide](ledger/README.md) explains the controls, data format, source adaptation and limits. The older analysis JSON viewer is still available at `/reports/`.
+
+Open **Notices** to see which cases can be drafted. A confirmed category, verified observation, remarks and a current sample capture are required. Enter issuing officer and recipient details or use the fictional example. The two-page preview updates while you type. Export an editable DOCX or use print to save a PDF. The form is held in memory for that review. Editing the decision, resetting, reloading or invalidating the review discards the draft. No delivery or signing tools are connected.
 
 ## Fit to the problem statement
 

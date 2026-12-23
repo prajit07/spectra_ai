@@ -64,9 +64,8 @@ import {
   capture,
   readImage,
   sha,
-  notice,
-  noticeLines,
 } from './io.js';
+import Notice from './Notice.jsx';
 import NetworkView from './Network.jsx';
 import { translate, languages } from './locales.js';
 
@@ -100,6 +99,7 @@ const iconByPage = {
   Investigation: Network,
   'Complaint inbox': Inbox,
   'Evidence vault': FolderOpen,
+  Notices: FileCheck2,
   Monitoring: Activity,
   Transactions: Landmark,
 };
@@ -855,6 +855,7 @@ function App() {
     [id, Id] = useState(SEED[0].id),
     [cases, Cases] = useState(SEED),
     [rules, Rules] = useState({ weights, threshold: 70 });
+  const drafts = useRef(new WeakMap());
   const [reviews, Reviews] = useState({}),
     [events, Events] = useState({}),
     [monitor, Mon] = useState({}),
@@ -918,6 +919,8 @@ function App() {
     () => (panel === 'Export' ? records(all, reviews, monitor) : []),
     [panel, all, reviews, monitor],
   );
+  const canDraft = (v) =>
+    !monitor[v.id] && eligibleForDraft(v, reviews[v.id], !!v.site?.page);
   const draftEnabled =
     !monitor[c.id] && eligibleForDraft(c, review, evidence?.hash);
   const demoSteps = [
@@ -1165,7 +1168,7 @@ function App() {
         <nav>
           {Object.entries(iconByPage).map(([name, Icon]) =>
             name === 'Transactions' ? (
-              <a href="/ledger/" key={name}>
+              <a href="/ledger/" target="_blank" rel="noopener" key={name}>
                 <Icon />
                 {T(name)}
                 <ArrowUpRight className="push" />
@@ -1407,6 +1410,8 @@ function App() {
                           'Review the daily intake and open any complaint to investigate.',
                         'Evidence vault':
                           'Inspect simulated website captures, hashes and access outcomes.',
+                        Notices:
+                          'Confirm a supported observation and reviewer remarks before preparing a draft. Officer details remain in this tab.',
                         Monitoring:
                           'Replay a second snapshot and send changed cases back for review.',
                       }[page]
@@ -1481,6 +1486,51 @@ function App() {
                         <button className="btn" onClick={() => go(v.id)}>
                           Open <ChevronRight />
                         </button>
+                      </>
+                    ) : page === 'Notices' ? (
+                      <>
+                        <div>
+                          {T(reviews[v.id]?.status || 'Pending review')}
+                          <small>
+                            {monitor[v.id]
+                              ? 'Changed evidence · new capture required'
+                              : !v.site?.page
+                                ? 'No capture available'
+                                : canDraft(v)
+                                  ? drafts.current.has(reviews[v.id])
+                                    ? 'Saved in this session'
+                                    : 'Ready for officer details'
+                                  : 'Review and verify supporting flags'}
+                          </small>
+                        </div>
+                        {canDraft(v) ? (
+                          <button
+                            className="btn main"
+                            onClick={() => {
+                              Id(v.id);
+                              open('Draft notice');
+                            }}
+                          >
+                            <FileCheck2 />
+                            {T('Draft notice')}
+                          </button>
+                        ) : (
+                          <button
+                            className="btn"
+                            onClick={() => {
+                              if (!v.site?.page || monitor[v.id]) go(v.id);
+                              else {
+                                Id(v.id);
+                                open('Review case');
+                              }
+                            }}
+                          >
+                            {!v.site?.page || monitor[v.id]
+                              ? 'View case'
+                              : T('Review case')}
+                            <ChevronRight />
+                          </button>
+                        )}
                       </>
                     ) : page === 'Evidence vault' ? (
                       <>
@@ -1645,37 +1695,18 @@ function App() {
               }}
             />
           )}
+          {panel === 'Draft notice' && !draftEnabled && (
+            <p role="status">Preparing the case image and digest…</p>
+          )}
           {panel === 'Draft notice' && draftEnabled && (
-            <div className="stack">
-              <div className="hint">
-                Simulation only. Verify legal grounds and the recipient
-                separately. This workspace cannot send notices.
-              </div>
-              {noticeLines(c, review, evidence.hash).map((line, i) => (
-                <div className="wrap" key={i}>
-                  {line}
-                </div>
-              ))}
-              <div className="flex">
-                {['docx', 'pdf'].map((f) => (
-                  <button
-                    className="btn"
-                    key={f}
-                    onClick={async () => {
-                      try {
-                        await notice(c, review, evidence.hash, f);
-                        log('Draft export requested · ' + f);
-                      } catch {
-                        Err('Export failed. Try the print option.');
-                      }
-                    }}
-                  >
-                    <Download />
-                    {f === 'pdf' ? 'Print / Save PDF' : 'DOCX'}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <Notice
+              key={c.id}
+              c={c}
+              review={review}
+              evidence={evidence}
+              log={log}
+              drafts={drafts.current}
+            />
           )}
           {panel === 'Open evidence' && (
             <Evidence key={id} c={c} asset={evidence} log={log} T={T} />
@@ -1872,7 +1903,7 @@ function App() {
                 Training websites, capture times, registration records, list
                 matches and scheduled changes are fixtures. No bank, NCRP or
                 live website is connected. The graph shows selected
-                relationships. The transaction ledger uses separate synthetic
+                relationships. The transaction tracker uses separate synthetic
                 data.
               </p>
               <h3>Operational deployment</h3>

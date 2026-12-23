@@ -19,3 +19,4 @@ public/ocr/
 .env.*
 playwright-report/
 test-results/
+public/reports/

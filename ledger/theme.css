@@ -1,0 +1,260 @@
+@import 'tailwindcss' source('./');
+
+:root {
+  --background: #020617;
+  --foreground: #f8fafc;
+}
+
+body {
+  background-color: #020617;
+  color: #f8fafc;
+  font-family:
+    var(--font-inter),
+    system-ui,
+    -apple-system,
+    sans-serif;
+}
+
+/* Sleek dark scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #090d16;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+/* Print optimizations for Investigation Brief */
+@media print {
+  aside,
+  header,
+  nav,
+  button {
+    display: none !important;
+  }
+  body,
+  main {
+    background: white !important;
+    color: black !important;
+    overflow: visible !important;
+    height: auto !important;
+    padding: 0 !important;
+  }
+}
+
+body {
+  font-family: 'Inter Variable', sans-serif;
+}
+body button,
+a {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid #22d3ee;
+  outline-offset: 3px;
+}
+header,
+nav,
+.tabsbar,
+.subhead,
+.brand,
+.tool,
+.action,
+.rowline,
+header a,
+nav button,
+.subhead a,
+.rowline button,
+.data-info,
+.data-info label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+header {
+  border-bottom: 1px solid var(--color-slate-800);
+  padding: 15px max(22px, calc((100vw - 1216px) / 2));
+  background: var(--color-slate-900);
+  gap: 22px;
+}
+.brand {
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: 0.04em;
+}
+.brand em {
+  font-style: normal;
+  color: #32dfbe;
+  margin-left: -5px;
+}
+.return,
+.tool,
+.data-info,
+.subhead,
+.rowline,
+nav {
+  font-size: 12px;
+  color: var(--color-slate-300);
+}
+.status {
+  font-size: 11px;
+  color: var(--color-cyan-300);
+}
+.field,
+.tool,
+.action {
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-weight: 550;
+  min-height: 35px;
+  border: 1px solid var(--color-slate-800);
+  background: var(--color-slate-950);
+  font-size: 12px;
+}
+.tool:hover,
+nav button:hover,
+.selected {
+  color: var(--color-cyan-300);
+  background: var(--color-slate-800);
+}
+.field {
+  font-family: var(--font-mono);
+  width: 100%;
+}
+.data-info,
+.subhead,
+.tabsbar,
+.rowline {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.data-info {
+  margin-top: 15px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-slate-800);
+  overflow-wrap: anywhere;
+}
+.data-info input {
+  width: 115px;
+  min-height: 28px;
+  padding: 4px 8px;
+}
+.subhead {
+  color: var(--color-slate-400);
+  margin-bottom: 12px;
+}
+.subhead a,
+.subhead b,
+.rowline button {
+  color: var(--color-cyan-300);
+}
+nav {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+nav button {
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+.inspector {
+  position: fixed;
+  inset: 0;
+  max-height: 90vh;
+  margin: auto;
+  width: min(92vw, 530px);
+  border: 1px solid var(--color-slate-700);
+  border-radius: 16px;
+  color: var(--color-slate-100);
+  background: var(--color-slate-900);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.inspector::backdrop {
+  background: #030819b5;
+  backdrop-filter: blur(4px);
+}
+.inspector small {
+  display: block;
+  color: var(--color-slate-400);
+}
+.action {
+  background: var(--color-cyan-400);
+  color: var(--color-slate-950);
+}
+.rowline {
+  padding: 14px 6px;
+  border-bottom: 1px solid var(--color-slate-800);
+  overflow-wrap: anywhere;
+}
+.timelineview {
+  overflow-wrap: anywhere;
+}
+html.light {
+  --color-slate-950: #fff;
+  --color-slate-900: #f5f8fd;
+  --color-slate-800: #d8e6ed;
+  --color-slate-700: #b0c6d4;
+  --color-slate-400: #496176;
+  --color-slate-300: #284155;
+  --color-slate-200: #22374a;
+  --color-slate-100: #101e2c;
+  --color-cyan-400: #087368;
+  --color-cyan-300: #006578;
+}
+.light body {
+  background: #fff;
+  color: #102036;
+}
+.light .brand em {
+  color: #007365;
+}
+.light .shadow-lg,
+.light .shadow-xl {
+  box-shadow: 0 2px 6px #2048660a;
+}
+.light .bg-red-950\/50 {
+  background: #490a14;
+}
+@media (max-width: 660px) {
+  header {
+    padding: 12px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    font-size: 14px;
+  }
+  .status {
+    display: none;
+  }
+  nav button {
+    padding: 8px;
+  }
+  .timelineview p {
+    font-size: 14px;
+  }
+  .timelineview .text-xs {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

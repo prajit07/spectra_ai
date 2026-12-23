@@ -13,7 +13,16 @@ import {
   similarDomains,
   caseAnswer,
 } from '../src/engine.mjs';
-import { noticeLines, records, sha } from '../src/io.js';
+import {
+  noticeModel,
+  initialNotice,
+  ready,
+  officerSample,
+  recipientSample,
+  asWord,
+} from '../src/notice.mjs';
+import { indexRows, trace, graph, sample, presets } from '../ledger/trail.mjs';
+import { records, sha } from '../src/io.js';
 const index = buildIndex(SEED);
 const first = analyze(SEED[0], index);
 const review = {
@@ -85,10 +94,24 @@ test('officer review, a supported flag, a classification and a capture are requi
     { notes: '' },
     { flags: ['Unknown'] },
   ]) {
-    assert.throws(() => noticeLines(first, { ...review, ...change }, 'sample'));
+    assert.throws(() =>
+      noticeModel(
+        first,
+        { ...review, ...change },
+        'sample',
+        initialNotice(first, review),
+      ),
+    );
   }
   assert.equal(eligibleForDraft(first, review, null), false);
-  assert.ok(noticeLines(first, review, 'sample').join(' ').includes(first.id));
+  assert.ok(
+    noticeModel(
+      first,
+      review,
+      'sample',
+      initialNotice(first, review),
+    ).complaint.includes(first.id),
+  );
 });
 test('change report suppresses the prior draft action', () => {
   const row = records(
@@ -129,4 +152,81 @@ test('OCR disagreement routes to a human while a matching code allows scoring', 
 test('local case answers cite supporting IDs and abstain on unrelated questions', () => {
   assert.match(caseAnswer('What is shared?', first, index)[1], /NCRP-26038/);
   assert.match(caseAnswer('weather', first, index)[0], /I can explain/);
+});
+test('officer and recipient are separate, placeholders block export', async () => {
+  const fields = initialNotice(first, review);
+  assert.equal(ready(fields), false);
+  Object.assign(fields, officerSample, recipientSample);
+  assert.equal(ready(fields), true);
+  for (const key of Object.keys(fields).filter((k) => k !== 'links'))
+    assert.equal(ready({ ...fields, [key]: ' ' }), false, key);
+  const model = noticeModel(first, review, 'testhash', fields);
+  assert.match(model.sign[0], /Kavya/);
+  assert.ok(model.head.join(' ').includes(fields.email));
+  assert.ok(model.evidence[0].includes(review.reviewer));
+  assert.ok((await asWord(model)).size > 1000);
+  assert.equal(
+    ready({ ...fields, links: [{ url: 'javascript:demo', remark: 'bad' }] }),
+    false,
+  );
+});
+test('reference demo has six deposits, three onward layers and distinct gross flow', () => {
+  const book = indexRows(sample(), true);
+  for (const [name] of presets) assert.ok(trace(book, name).hops_count);
+  const trail = trace(book, 'ACC-2847');
+  assert.equal(trail.total_flow_amount, 1196800);
+  assert.equal(trail.layer_count, 3);
+  assert.equal(trail.hops_count, 24);
+  assert.equal(trail.unique_accounts_count, 10);
+  assert.equal(trail.hops[2].time_elapsed_minutes, 8.2);
+  assert.equal(trace(book, 'ACC-2847', 'INBOUND').total_flow_amount, 320000);
+  assert.equal(trace(book, 'ACC-2847', 'BOTH', 1).hops_count, 12);
+  assert.equal(trace(book, 'ACC-2847', 'OUTBOUND', 1, 76000).hops_count, 1);
+  assert.equal(trace(book, 'ACC-3106').hops_count, 3);
+  assert.equal(
+    graph(trail, true).elements.filter((x) => x.data.type === 'Device').length,
+    1,
+  );
+  assert.equal(
+    graph(trail, false).elements.filter((x) => x.data.type === 'Device').length,
+    0,
+  );
+});
+test('exclude incomplete rows, prevent time reversal, validate currency and IDs', () => {
+  const [a, b] = sample();
+  assert.equal(
+    trace(indexRows([a, { ...b, status: 'FAILED' }]), a.sender_account_id)
+      .hops_count,
+    1,
+  );
+  assert.equal(
+    trace(
+      indexRows([a, { ...b, timestamp: '2025-01-02T00:00:00Z' }]),
+      a.sender_account_id,
+    ).hops_count,
+    1,
+  );
+  assert.throws(() => indexRows([a, a]));
+  for (const bad of [
+    { currency: 'USD' },
+    { amount: '0.009' },
+    { timestamp: '2026-01-01' },
+  ])
+    assert.throws(() => indexRows([{ ...a, ...bad }]));
+});
+test('transaction browser model indexes 100,000 rows and caps the graph', () => {
+  const record = sample()[0];
+  const many = Array.from({ length: 100000 }, (_, i) => ({
+    ...record,
+    transaction_id: 'T' + i,
+    receiver_account_id: 'B' + i,
+    amount: '0.01',
+    complaint_id: '',
+  }));
+  const b = indexRows(many);
+  const t = trace(b, record.sender_account_id);
+  assert.equal(t.hops_count, 100000);
+  assert.equal(t.total_flow_amount, 1000);
+  assert.ok(graph(t, false).limited);
+  assert.throws(() => indexRows([...many, record]));
 });

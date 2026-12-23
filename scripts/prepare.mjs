@@ -15,4 +15,4 @@ copy(
   'node_modules/tesseract.js/dist/worker.min.js',
   'public/ocr/worker.min.js',
 );
-cpSync('frontend', 'public/ledger', { recursive: true });
+cpSync('frontend', 'public/reports', { recursive: true });
