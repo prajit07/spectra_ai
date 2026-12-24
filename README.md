@@ -2,7 +2,7 @@
 
 **Investigate a complaint, find related reports and review the underlying evidence.**
 
-[Live demo](https://spectra-ai-investigations.vercel.app/) · [Transaction tracking](https://spectra-ai-investigations.vercel.app/ledger/) · [Four-minute jury walkthrough](docs/JURY.md) · [Python transaction engine](spectra/transaction_graph/README.md) · [Ledger interface](frontend/README.md)
+[Live demo](https://spectra-ai-investigations.vercel.app/) · [Social media simulation](https://spectra-ai-investigations.vercel.app/#social-media) · [Transaction tracking](https://spectra-ai-investigations.vercel.app/ledger/) · [Four-minute jury walkthrough](docs/JURY.md) · [Python transaction engine](spectra/transaction_graph/README.md) · [Ledger interface](frontend/README.md)
 
 The working MVP starts on a fictional investment complaint. Follow `orbit47@demo` to two related complaints, compare website and payment risks, verify the image and record an officer decision. The **Demo guide** in the sidebar walks through the case. **Reset demo** restores all six samples.
 
@@ -21,6 +21,14 @@ For a local meeting backup, run `npm run build` followed by `npm run preview -- 
 
 **Vercel** uses the repository root, Vite, `npm ci`, `npm run build` and `dist`. The root opens the investigation and `/ledger/` opens the separate transaction tracker. The Python engine runs separately on a local machine. Deployment configuration is in [vercel.json](vercel.json).
 
+## Social media simulation
+
+Open **Social media** or select a contact in the investigation graph and choose **Profile comparison**. Select complaint `NCRP-26041` for a fictional look-alike or `NCRP-26008` for a matching example. Edit the observed profile or change the reference to explore the rules. The **Fake profile check** compares a sample account’s claimed start year with its creation year and flags two or more username changes within 30 days. History is unavailable for uploaded images or manually edited details. Missing fields remain unknown. A similar name or handle combined with other differences can prompt an impersonation review. The app never authenticates an account, identifies its owner or connects to a social platform.
+
+In **Screenshot analysis**, use the training post or choose **Upload screenshot** for a synthetic PNG, JPEG or WebP up to 8 MiB and 16 megapixels. Select an OCR language and choose **Analyze screenshot**. Local OCR reads text and the QR decoder independently extracts the payment ID. Inspect the raw output and the exact complaint matches before using **Compare extracted profile**. Ambiguous values stay blank. **Export JSON** saves the current result locally. The image and its analysis clear when you leave this workspace or change complaints.
+
+The reference directory, profiles and posts are fictional. The comparison uses string similarity and field agreement. Post wording checks are English-language heuristics. OCR can misread punctuation and digits. Matching identifiers and QR codes do not establish fraud or ownership. Social findings cannot change a case decision or unlock a notice.
+
 ## Transaction tracking and notices
 
 Open **Transactions** in a second tab to follow the six preset scenarios or choose **Import CSV / JSON** for up to 100,000 synthetic transfers. JSON files with `accounts`, `transactions` and `complaints` open directly in **All transfers**. The [tracker guide](ledger/README.md) explains the controls, data format, source adaptation and limits. The older analysis JSON viewer is still available at `/reports/`.
@@ -34,6 +42,7 @@ Open **Notices** to see which cases can be drafted. A confirmed category, verifi
 | Daily intake | CSV/XLSX first sheet, case and suspect fields, original narrative, defanged link normalization, deduplication by complaint ID | Up to 2,000 new synthetic rows and 5 MiB per file. The detail screen focuses on the first domain. |
 | Explainable classification | Local multilingual vocabulary, small Naive Bayes classifier, matched words, conditional evidence checks, structured case questions | No generative model. Scores are uncalibrated. Validate with representative multilingual data. |
 | Infrastructure correlation | Interactive graph, exact identifier matches, simple look-alike check against local fixtures, register status, IP, hosting, TLS, registration age | Historical and external intelligence is simulated. Shared hosting does not establish ownership. |
+| Social media | Editable profile comparison, look-alike handles, local screenshot OCR, QR cross-checks, exact complaint links and JSON export | Synthetic profiles and posts. No social platform API, live monitoring or identity verification. |
 | Payment evidence | Local Tesseract.js OCR plus jsQR, inert UPI parsing, visible payment mode keywords, QR and text comparison | No beneficiary, merchant status or gateway authorization verification. |
 | Evidence | Synthetic PNG, SHA-256 digest and JSON manifest, simulated final URL and capture failures | Session integrity only. Real capture, signing, malware screening and access-controlled custody remain future work. |
 | Prioritization | Twelve configurable checks, separate weighted scores, coverage and flag percentages | Rule weights and thresholds require validation. Missing evidence is labelled. |

@@ -32,6 +32,57 @@ with sync_playwright() as p, TemporaryDirectory() as folder:
     contains('northstar-yield.test')
     assert page.locator('.ring strong').inner_text() == '90'
     assert not page.get_by_text('Draft notice').count()
+    # Social signals remain independent of the officer's notice decision.
+    click('Social media')
+    assert page.url.endswith('#social-media')
+    contains('Possible impersonation')
+    contains('predates account creation')
+    assert page.locator('.sm-link').count() == 3
+    page.get_by_label('Handle', exact=True).fill('@northstardesk')
+    page.get_by_label('Website', exact=True).fill('northstar.test')
+    page.get_by_label('UPI ID', exact=True).fill('northstar@demo')
+    contains('No mismatch found')
+    click('Reset')
+    click('Screenshot analysis')
+    page.locator('.sm-image img').wait_for()
+    sample=download('PNG')
+    click('Analyze screenshot')
+    contains('QR matches visible UPI', 40000)
+    findings=json.loads(download('Export JSON').read_text())
+    assert findings['fields']['handles']==['@northstar_desk']
+    assert findings['fields']['upi']==['orbit47@demo']
+    assert findings['fields']['qrId']=='orbit47@demo'
+    assert len(findings['matches'])==3
+    assert 'Guaranteed returns' in findings['fields']['flags']
+    click('Compare extracted profile')
+    contains('Possible impersonation')
+    assert page.get_by_label('Handle', exact=True).input_value()=='@northstar_desk'
+    profile=json.loads(download('Export JSON').read_text())
+    assert profile['imageHash']==findings['image']['hash']
+    page.locator('.sm-case select').select_option('NCRP-26008')
+    contains('No mismatch found')
+    click('Screenshot analysis')
+    assert page.get_by_role('button',name='Export JSON',exact=True).is_disabled()
+    uploader=page.locator('.sm-work input[type=file]')
+    uploader.set_input_files({'name':'invalid.png','mimeType':'image/png','buffer':b'invalid'})
+    contains('Image could not be decoded')
+    uploader.set_input_files(sample)
+    contains('Local screenshot')
+    click('Analyze screenshot')
+    contains('QR matches visible UPI',40000)
+    uploaded=json.loads(download('Export JSON').read_text())
+    assert uploaded['image']['hash']==findings['image']['hash']
+    assert uploaded['source']=='Local image'
+    assert uploaded['complaint']=='NCRP-26008'
+    click('Compare extracted profile')
+    contains('Account history is unavailable')
+    click('Screenshot analysis')
+    page.set_viewport_size({'width':390,'height':844})
+    assert page.evaluate('document.body.scrollWidth<=innerWidth')
+    page.set_viewport_size({'width':1366,'height':768})
+    page.locator('.sm-link').filter(has_text='NCRP-26041').first.click()
+    click('Complaint')
+    assert not page.get_by_text('Draft notice').count()
     click('Ask SPECTRA')
     click('Which complaints overlap?')
     assert 'NCRP-26038' in page.locator('dialog .hint').inner_text()

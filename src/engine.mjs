@@ -258,7 +258,13 @@ export function extract(text) {
       new URLSearchParams(link.slice(link.indexOf('?') + 1)).get('pa'),
     )
     .filter((v) => v && /^[\w.+-]+@[\w-]+$/.test(v));
+  // Remove complete mentions before URL detection so a dotted handle cannot become a site.
+  const mention = /(?:^|[\s(])(@[a-z0-9_][a-z0-9._]{0,63})(?![a-z0-9._])/gi;
+  const handles = unique(
+    [...normalized.matchAll(mention)].map((m) => m[1].replace(/\.+$/, '')),
+  );
   const plain = normalized
+    .replace(mention, ' ')
     .replace(/upi:\/\/pay\?[^\s<>"']+/gi, ' ')
     .replace(/[\w.+-]+@[\w.-]*[\w]/g, ' ');
   const urls = unique(
@@ -284,9 +290,6 @@ export function extract(text) {
     ),
   );
   const phone = unique(normalized.match(/(?:\+91[ -]?)?\b[6-9]\d{9}\b/g) || []);
-  const handles = unique(
-    [...normalized.matchAll(/(?:^|\s)(@[\w_]+)/g)].map((m) => m[1]),
-  );
   return { urls, domains, upi, email, phone, handles, payLinks };
 }
 export function parseRows(rows, prior = []) {
@@ -359,15 +362,13 @@ export function buildIndex(cases) {
   return { map, facts };
 }
 function score(flags, start, end, config) {
-  const rules = definitions
-    .slice(start, end)
-    .map(([id, name, reason]) => ({
-      id,
-      name,
-      reason,
-      hit: flags[id],
-      weight: config[id],
-    }));
+  const rules = definitions.slice(start, end).map(([id, name, reason]) => ({
+    id,
+    name,
+    reason,
+    hit: flags[id],
+    weight: config[id],
+  }));
   const available = rules.filter((r) => typeof r.hit === 'boolean');
   const hits = available.filter((r) => r.hit);
   const points = hits.reduce((s, r) => s + r.weight, 0),

@@ -25,6 +25,15 @@ import {
 } from '../src/notice.mjs';
 import { datasetReport } from '../frontend/dataset.mjs';
 import {
+  analyzePost,
+  checkHistory,
+  compareProfiles,
+  directory,
+  exampleFor,
+  initialProfile,
+  matchesFor,
+} from '../src/social.mjs';
+import {
   indexDataset,
   indexRows,
   trace,
@@ -379,4 +388,99 @@ test('JSON tracker accepts 100,000 unique transfers, rejects the next record', (
   assert.equal(book.source.stats.paise, 1000000000);
   input.transactions.push({ ...input.transactions[0], id: 'extra' });
   assert.throws(() => indexDataset(input), /transactions/);
+});
+
+test('profile comparison explains a look-alike and distinguishes the matching control', () => {
+  const example = initialProfile(first);
+  const suspect = compareProfiles(example, directory.northstar);
+  assert.equal(suspect.status, 'Possible impersonation');
+  assert.deepEqual(
+    suspect.checks.map((f) => f.status),
+    ['Match', 'Look-alike', 'Different', 'Different'],
+  );
+  const real = directory.bookshop;
+  assert.equal(
+    compareProfiles({ ...real, domain: 'https://www.bookshop.test/news' }, real)
+      .status,
+    'No mismatch found',
+  );
+  assert.equal(
+    compareProfiles({ handle: '@booksh0p' }, real).status,
+    'Review differences',
+  );
+  assert.equal(
+    compareProfiles({ handle: '@bookshop' }, real).status,
+    'Insufficient information',
+  );
+  assert.equal(
+    compareProfiles({ name: real.name }, real).status,
+    'Insufficient information',
+  );
+  assert.equal(
+    compareProfiles(example, null).status,
+    'Insufficient information',
+  );
+  assert.equal(
+    compareProfiles({ ...real, domain: 'bookshop.test.example.test' }, real)
+      .status,
+    'Possible impersonation',
+  );
+});
+test('imported complaints never inherit a training profile or post', () => {
+  const copy = { ...first, source: 'Import' };
+  assert.equal(exampleFor(copy), null);
+  assert.equal(initialProfile(copy).name, '');
+  assert.equal(initialProfile(copy).handle, '@northstar_desk');
+});
+test('social evidence keeps OCR, QR and complaint sources separate', () => {
+  const post = analyzePost({
+    text: '@northstar_desk Guaranteed daily returns. Pay now to activate. northstar-yield.test orbit47@demo',
+    pa: 'orbit47@demo',
+  });
+  assert.deepEqual(post.handles, ['@northstar_desk']);
+  assert.deepEqual(post.domains, ['northstar-yield.test']);
+  assert.deepEqual(post.upi, ['orbit47@demo']);
+  assert.equal(post.qrCheck, 'QR matches visible UPI');
+  assert.deepEqual(post.flags, [
+    'Guaranteed returns',
+    'Upfront payment',
+    'Time pressure',
+  ]);
+  const found = matchesFor(
+    [...post.handles, ...post.domains, ...post.upi, post.qrId],
+    index,
+  );
+  assert.equal(found.length, 3);
+  assert.deepEqual(found.find((r) => r.id === 'NCRP-26038').matched, [
+    'orbit47@demo',
+  ]);
+  assert.equal(found.find((r) => r.id === 'NCRP-26029').matched.length, 3);
+  const other = analyzePost({
+    text: 'Please share your OTP with @fake.team. Pay one@demo',
+    pa: 'two@demo',
+  });
+  assert.deepEqual(other.handles, ['@fake.team']);
+  assert.deepEqual(other.domains, []);
+  assert.deepEqual(other.flags, [
+    'Request for credentials',
+    'QR and visible UPI differ',
+  ]);
+  assert.equal(
+    analyzePost({ text: '', pa: 'one@demo' }).qrCheck,
+    'QR payment ID only',
+  );
+  assert.deepEqual(analyzePost({ text: '' }).flags, []);
+  assert.deepEqual(
+    analyzePost({ text: 'help@example.test +91 9812345678' }).handles,
+    [],
+  );
+});
+
+test('history checks use only the matching training account', () => {
+  const sample = exampleFor(first);
+  assert.equal(checkHistory(sample, '@northstar_desk').flags.length, 2);
+  assert.equal(checkHistory(sample, '@northstardesk'), null);
+  assert.equal(checkHistory(null, '@northstar_desk'), null);
+  const shop = exampleFor(analyze(SEED.at(-1), index));
+  assert.deepEqual(checkHistory(shop, '@bookshop').flags, []);
 });

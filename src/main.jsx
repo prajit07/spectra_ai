@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
+  UserRoundSearch,
   MessageSquareText,
   Activity,
   ArrowLeft,
@@ -66,6 +67,7 @@ import {
   sha,
 } from './io.js';
 import Notice from './Notice.jsx';
+import SocialMedia from './SocialMedia.jsx';
 import NetworkView from './Network.jsx';
 import { translate, languages } from './locales.js';
 
@@ -98,6 +100,7 @@ const show = (v) => (v === null || v === undefined ? '—' : v);
 const iconByPage = {
   Investigation: Network,
   'Complaint inbox': Inbox,
+  'Social media': UserRoundSearch,
   'Evidence vault': FolderOpen,
   Notices: FileCheck2,
   Monitoring: Activity,
@@ -851,10 +854,21 @@ function Brief({ c, idx, review, changed }) {
 function App() {
   const [prefs, setPrefs] = useState(startPrefs),
     [os, S] = useState(matchMedia('(prefers-color-scheme: dark)').matches);
-  const [page, Page] = useState('Investigation'),
+  const [page, Page] = useState(() =>
+      window.location.hash === '#social-media'
+        ? 'Social media'
+        : 'Investigation',
+    ),
     [id, Id] = useState(SEED[0].id),
     [cases, Cases] = useState(SEED),
     [rules, Rules] = useState({ weights, threshold: 70 });
+  useEffect(() => {
+    const path = window.location.pathname + window.location.search;
+    if (page === 'Social media')
+      window.history.replaceState(null, '', path + '#social-media');
+    else if (window.location.hash === '#social-media')
+      window.history.replaceState(null, '', path);
+  }, [page]);
   const drafts = useRef(new WeakMap());
   const [reviews, Reviews] = useState({}),
     [events, Events] = useState({}),
@@ -1313,7 +1327,13 @@ function App() {
               </div>
             </div>
           )}
-          {page === 'Investigation' ? (
+          {page === 'Social media' ? (
+            <SocialMedia
+              key={c.id}
+              {...{ c, all, idx, go, log, T }}
+              selectCase={Id}
+            />
+          ) : page === 'Investigation' ? (
             <>
               <div className="hero">
                 <div>
@@ -1658,6 +1678,15 @@ function App() {
                   <ChevronRight />
                 </button>
               ))}
+              {point.kind === 'social' && (
+                <button
+                  className="btn main"
+                  onClick={() => visit('Social media')}
+                >
+                  <UserRoundSearch />
+                  {T('Profile comparison')}
+                </button>
+              )}
               {point.kind === 'payment' && (
                 <button
                   className="btn main"

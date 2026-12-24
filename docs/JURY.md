@@ -50,7 +50,18 @@ For a local fallback after installing dependencies, run `npm run build` and `npm
 
 **What should we measure in a pilot?** Track median review time, precision and recall per indicator type and language, OCR character errors, incorrect links per case, evidence coverage and officer overrides. Start with blinded, labelled synthetic or approved cases and compare against manual review.
 
-## Optional demonstration of the two revised modules
+## Optional demonstrations
+
+### Social media in one minute
+
+1. Open [Social media](https://spectra-ai-investigations.vercel.app/#social-media) on `NCRP-26041`. Show the identical display names. Point out the extra underscore in `@northstar_desk` and the different website and payment destination. Under **Fake profile check**, the bio claims use since 2019 but the simulated account was created in 2026.
+2. Choose **Screenshot analysis → Analyze screenshot**. Explain that the post is fictional and that the browser is actually reading the pixels. Expand **Extracted text and QR**. Compare `orbit47@demo` in the post and the QR payload. A match means the two visible payment instructions agree. Ownership remains unknown.
+3. In **Linked complaints**, show how `NCRP-26029` shares the handle and `NCRP-26038` shares the payment ID. Choose **Compare extracted profile**. If OCR missed a character, correct it against the image and show how the result changes.
+4. Switch to `NCRP-26008` for the matching Bookshop example. Explain that even matching records require independent verification.
+
+The reference directory is fictional. No platform login, scraping or live account verification occurs. The tool gives investigators leads for review and cannot independently trigger a notice.
+
+### Transaction tracking and notices
 
 **Money trail, 45 seconds.** Open [Transactions](https://spectra-ai-investigations.vercel.app/ledger/) in the second tab. Keep ACC-2847 selected. Choose **Inflow Origin Sources Only** to see six deposits totalling ₹3,20,000. Restore **Bidirectional**, then select **Network graph**. Follow ACC-2847 → ACC-7721 → ACC-1029 → ACC-9904. Select the shared device. A shared fingerprint is a lead for review. The outgoing layers carry ₹3,04,000, ₹2,91,200 and ₹2,81,600. Gross movement of ₹11,96,800 includes the value at each layer. Do not describe that sum as a loss. Use ACC-3106 to show a cycle or ACC-3107 to show a distribution pattern.
 
