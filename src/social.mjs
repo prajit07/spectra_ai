@@ -1,3 +1,4 @@
+import { hostOf } from './warnings.mjs';
 import { extract } from './engine.mjs';
 
 // Fictional comparison records only. No account lookup or ownership claims.
@@ -203,6 +204,7 @@ const postRules = [
 export function analyzePost(image) {
   const text = image.text.normalize('NFKC');
   const fields = extract(text);
+  const qrDomain = /^https?:\/\//i.test(image.qr || '') ? hostOf(image.qr) : '';
   const qrId =
     image.pa && /^[\w.+-]+@[\w-]+$/.test(image.pa) ? normal(image.pa) : '';
   const flags = postRules
@@ -220,6 +222,7 @@ export function analyzePost(image) {
   return {
     handles: fields.handles,
     domains: fields.domains,
+    qrDomain,
     urls: fields.urls,
     upi: fields.upi,
     phone: fields.phone,

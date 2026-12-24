@@ -1,3 +1,4 @@
+import { DatabaseCheck, WarningStrip, useWarningList } from './Warnings.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -365,10 +366,7 @@ function CaseTabs({ c, all, T, tab, select, go, open, review, events }) {
                 value={c.age === null ? null : c.age + ' days'}
               />
               <Pair label="TLS issuer" value={s?.tls} />
-              <Pair
-                label="Intelligence status"
-                value={s?.status || 'Unknown'}
-              />
+              <Pair label="Training register" value={s?.status || 'Unknown'} />
             </div>
             <p>
               {s
@@ -377,7 +375,9 @@ function CaseTabs({ c, all, T, tab, select, go, open, review, events }) {
                   ' · ' +
                   (s.why || 'No further details available.')
                 : 'No matching training data.'}{' '}
-              Shared hosting alone is insufficient to attribute ownership.
+              {c.reputation.source} · {c.reputation.status}.{' '}
+              {c.reputation.reason} Shared hosting alone is insufficient to
+              attribute ownership.
             </p>
           </>
         )}
@@ -873,7 +873,9 @@ function App() {
   const [reviews, Reviews] = useState({}),
     [events, Events] = useState({}),
     [monitor, Mon] = useState({}),
-    [panel, Panel] = useState(''),
+    [panel, Panel] = useState(
+      window.location.hash === '#database' ? 'Database check' : '',
+    ),
     [tab, Tab] = useState('Complaint'),
     [point, Point] = useState(null),
     [query, Q] = useState('');
@@ -894,10 +896,12 @@ function App() {
     update({ lang });
     Mag('');
   };
+  const { feed, refresh, current } = useWarningList();
   const idx = useMemo(() => buildIndex(cases), [cases]);
   const all = useMemo(
-    () => cases.map((k) => analyze(k, idx, rules.weights, rules.threshold)),
-    [cases, rules, idx],
+    () =>
+      cases.map((k) => analyze(k, idx, rules.weights, rules.threshold, feed)),
+    [cases, rules, idx, feed],
   );
   const c = all.find((item) => item.id === id) || all[0],
     review = reviews[c.id];
@@ -910,6 +914,12 @@ function App() {
   const open = (p) => {
     document.getElementById('printable')?.replaceChildren();
     Err('');
+    if (p !== 'Database check' && window.location.hash === '#database')
+      window.history.replaceState(
+        null,
+        '',
+        window.location.pathname + window.location.search,
+      );
     Panel(p);
     N(false);
     Mag('');
@@ -1020,10 +1030,12 @@ function App() {
     Entry([]);
     open('Local analysis');
     try {
+      const snapshot = await current();
+      if (token !== generation.current) return;
       const detail = await investigate(
         c,
         idx,
-        rules,
+        { ...rules, feed: snapshot },
         evidence,
         { digest: sha, read: (blob) => readImage(blob, 'eng', () => {}) },
         (item) => {
@@ -1330,7 +1342,7 @@ function App() {
           {page === 'Social media' ? (
             <SocialMedia
               key={c.id}
-              {...{ c, all, idx, go, log, T }}
+              {...{ c, all, idx, go, log, T, feed, refresh }}
               selectCase={Id}
             />
           ) : page === 'Investigation' ? (
@@ -1399,6 +1411,14 @@ function App() {
                   {review.notes}
                 </div>
               )}
+              <WarningStrip
+                result={c.reputation}
+                training={c.site?.why}
+                feed={feed}
+                showCheck={() => open('Database check')}
+                refresh={refresh}
+                T={T}
+              />
               <div className="grid">
                 <NetworkView
                   key={c.id}
@@ -1498,6 +1518,11 @@ function App() {
                       <>
                         <div>
                           {v.model.name}
+                          {!!v.reputation.matches.length && (
+                            <small className="wl-flag">
+                              CERT Polska · {T('Listed')}
+                            </small>
+                          )}
                           <small>
                             {T(reviews[v.id]?.status || 'Pending review')}
                           </small>
@@ -1631,6 +1656,12 @@ function App() {
       </div>
       {panel && (
         <Dialog key={panel} title={T(panel)} close={close} T={T}>
+          {panel === 'Database check' && (
+            <DatabaseCheck
+              {...{ feed, refresh, T }}
+              domains={c.fields.domains}
+            />
+          )}
           {panel === 'Ask SPECTRA' && (
             <Brief c={c} idx={idx} review={review} changed={monitor[c.id]} />
           )}
@@ -1884,9 +1915,8 @@ function App() {
           {panel === 'Local analysis' && (
             <div className="stack">
               <p>
-                Running on this device with a synthetic register. The workflow
-                stops at access restrictions and sends uncertainty to the
-                officer.
+                The browser checks domains against CERT Polska and shows
+                training data separately. An officer must verify any match.
               </p>
               <ol className="timeline">
                 {entry.map(([n, d]) => (
@@ -1904,7 +1934,7 @@ function App() {
                   close();
                 }}
               >
-                {run ? 'Checking image…' : 'View activity'}
+                {run ? 'Checking evidence…' : 'View activity'}
               </button>
             </div>
           )}
@@ -1929,9 +1959,10 @@ function App() {
               </p>
               <h3>Demonstration data</h3>
               <p>
-                Training websites, capture times, registration records, list
-                matches and scheduled changes are fixtures. No bank, NCRP or
-                live website is connected. The graph shows selected
+                The CERT Polska Warning List is a real public domain feed. All
+                case data stays in the browser. Website captures, training
+                reports, registration records and monitoring are simulated. No
+                bank or NCRP database is connected. The graph shows selected
                 relationships. The transaction tracker uses separate synthetic
                 data.
               </p>

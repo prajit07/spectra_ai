@@ -1,3 +1,5 @@
+import { WarningStrip } from './Warnings.jsx';
+import { lookupDomains } from './warnings.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
@@ -109,6 +111,7 @@ function Indicators({ fields }) {
   const rows = [
     ['Handles', fields.handles],
     ['Domains', fields.domains],
+    ['QR website', fields.qrDomain ? [fields.qrDomain] : []],
     ['Visible UPI', fields.upi],
     ['QR payment ID', fields.qrId ? [fields.qrId] : []],
     ['Phone', fields.phone],
@@ -148,7 +151,17 @@ function Indicators({ fields }) {
 }
 const only = (items) => (items.length === 1 ? items[0] : '');
 const empty = { name: '', handle: '', domain: '', upi: '' };
-export default function SocialMedia({ c, all, idx, go, selectCase, log, T }) {
+export default function SocialMedia({
+  c,
+  all,
+  idx,
+  go,
+  selectCase,
+  log,
+  T,
+  feed,
+  refresh,
+}) {
   const example = exampleFor(c);
   const [tab, switchTab] = useState('profiles'),
     [reference, choose] = useState(example?.reference || '');
@@ -173,6 +186,14 @@ export default function SocialMedia({ c, all, idx, go, selectCase, log, T }) {
       ? checkHistory(example, profile.handle)
       : null;
   const fields = result?.fields;
+  const reputation = lookupDomains(
+    tab === 'profiles'
+      ? [profile.domain]
+      : fields
+        ? [...fields.domains, fields.qrDomain]
+        : [],
+    feed,
+  );
   const matches = matchesFor(
     tab === 'profiles'
       ? [
@@ -324,6 +345,7 @@ export default function SocialMedia({ c, all, idx, go, selectCase, log, T }) {
       simulation: true,
       review: 'Human verification required',
       matches,
+      publicWarningList: reputation,
       exportedAt: new Date().toISOString(),
       ...(tab === 'profiles'
         ? {
@@ -710,6 +732,9 @@ export default function SocialMedia({ c, all, idx, go, selectCase, log, T }) {
                 )}
               </div>
             </section>
+          )}
+          {(profileTab || result) && (
+            <WarningStrip result={reputation} {...{ T, feed, refresh }} />
           )}
           {profileTab && <HistoryCheck history={history} T={T} />}
           {(profileTab || result) && <Connections {...{ matches, c, go, T }} />}

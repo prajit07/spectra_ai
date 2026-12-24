@@ -1,3 +1,5 @@
+import { hostOf, lookupDomains, listName } from './warnings.mjs';
+
 // Fictional, deterministic fixtures. Reserved DNS suffixes and documentation addresses only.
 export const SEED = [
   [
@@ -53,7 +55,7 @@ export const sites = {
     created: '2026-12-10',
     tls: 'Example CA',
     status: 'Reported',
-    why: 'Two earlier intake records flagged in the training register',
+    why: 'Two earlier complaints reported this domain',
     host: 'Edge One',
     page: 'Guaranteed daily returns of 12%. Pay a refundable activation fee now to unlock your portfolio.',
     upi: 'orbit47@demo',
@@ -73,7 +75,7 @@ export const sites = {
     created: '2026-11-01',
     tls: 'Example CA',
     status: 'Confirmed blacklisted',
-    why: 'Impersonation in the synthetic training list',
+    why: 'The training report describes impersonation',
     host: 'Edge One',
     page: 'Guaranteed profit. Deposit now to withdraw your trading balance.',
     upi: 'orbit47@demo',
@@ -178,7 +180,7 @@ export const definitions = [
   [
     'listed',
     'Intelligence match',
-    'The training register lists a report or blacklist match.',
+    'An active public warning or a labelled training report matches this case.',
   ],
   [
     'payment',
@@ -270,18 +272,11 @@ export function extract(text) {
   const urls = unique(
     (
       plain.match(
-        /(?:https?:\/\/)?(?:[\w-]+\.)+[a-z]{2,}(?:\/[^\s<>"']*)?/gi,
+        /(?<![@\p{L}\p{N}_.-])(?:https?:\/\/)?(?:[\p{L}\p{N}\p{M}_-]{1,63}\.)+[\p{L}][\p{L}\p{M}\p{N}-]{1,62}(?![\p{L}\p{N}_-])(?::\d+)?(?:[/?#][^\s<>"']*)?/giu,
       ) || []
     ).map((v) => v.replace(/[.,;!)]+$/, '')),
   );
-  const domains = unique(
-    urls.map((v) =>
-      v
-        .replace(/^https?:\/\//i, '')
-        .split('/')[0]
-        .toLowerCase(),
-    ),
-  );
+  const domains = unique(urls.map(hostOf).filter(Boolean));
   const addresses = normalized.match(/[\w.+-]+@[\w.-]*[\w]/g) || [];
   const email = unique(addresses.filter((v) => v.split('@')[1].includes('.')));
   const upi = unique(
@@ -385,7 +380,7 @@ function score(flags, start, end, config) {
     max,
   };
 }
-export function analyze(c, index, config = weights, threshold = 70) {
+export function analyze(c, index, config = weights, threshold = 70, feed) {
   const fields = index.facts.get(c.id),
     domain = fields.domains[0];
   const site =
@@ -407,6 +402,8 @@ export function analyze(c, index, config = weights, threshold = 70) {
   const age = site?.created
     ? Math.floor((Date.parse(site.time) - Date.parse(site.created)) / 86400000)
     : null;
+  const reputation = lookupDomains(fields.domains, feed);
+  const publicHit = reputation.status === 'Listed';
   const flags = {
     repeat: ids.length ? ids.some((v) => index.map.get(v)?.size > 1) : null,
     external: pay ? !!site.target : null,
@@ -417,8 +414,9 @@ export function analyze(c, index, config = weights, threshold = 70) {
     claims: html ? /guaranteed.*(?:profit|returns)/i.test(html) : null,
     reports: linked.length > 0,
     young: age === null ? null : age < 30,
-    listed:
-      site && site.status !== 'Unknown'
+    listed: publicHit
+      ? true
+      : site && site.status !== 'Unknown'
         ? ['Reported', 'Confirmed blacklisted'].includes(site.status)
         : null,
     credentials: /\b(otp|password)\b/i.test(area),
@@ -427,9 +425,20 @@ export function analyze(c, index, config = weights, threshold = 70) {
   flags.payment =
     pay && payment.value !== null ? payment.value >= threshold : null;
   const risk = score(flags, 6, 12, config);
+  const rule = risk.rules.find((r) => r.id === 'listed');
+  if (publicHit) {
+    rule.name = 'CERT Polska domain match';
+    rule.reason = listName + ' · ' + reputation.reason;
+  } else if (flags.listed !== null) {
+    rule.name = 'Training register';
+    rule.reason = 'Simulation · ' + (site.why || site.status) + '.';
+  } else {
+    rule.name = listName;
+    rule.reason = reputation.reason;
+  }
   const model = predict(area);
   const level =
-    risk.value === null || risk.available < 3
+    risk.value === null || risk.available < 3 || !html
       ? 'Incomplete'
       : risk.value >= 95
         ? 'Critical'
@@ -461,6 +470,8 @@ export function analyze(c, index, config = weights, threshold = 70) {
           ? 'Stopped · ' + site.denied
           : 'Skipped · no authorized snapshot',
     ],
+    [listName, reputation.reason],
+    ...(site?.why ? [['Training register (simulation)', site.why]] : []),
     ['Payment', pay ? ids.join(' · ') : 'No captured payment details'],
     [
       'Classification',
@@ -476,6 +487,7 @@ export function analyze(c, index, config = weights, threshold = 70) {
     ...c,
     domain,
     fields,
+    reputation,
     site,
     linked,
     ids,
@@ -493,13 +505,22 @@ export function analyze(c, index, config = weights, threshold = 70) {
 
 // A bounded policy for local evidence. No input can introduce a new tool or URL.
 export async function investigate(row, index, settings, asset, tools, emit) {
-  const c = analyze(row, index, settings.weights, settings.threshold);
+  const c = analyze(
+    row,
+    index,
+    settings.weights,
+    settings.threshold,
+    settings.feed,
+  );
   const record = (name, detail) => emit([name, detail]);
   const done = (detail) => {
     record('Officer review', detail);
     return detail;
   };
-  for (const line of c.trace.slice(0, 4)) emit(line);
+  for (const line of c.trace) {
+    if (line[0] === 'Payment') break;
+    emit(line);
+  }
   record(
     'Suggested type',
     c.model.name +
@@ -514,7 +535,9 @@ export async function investigate(row, index, settings, asset, tools, emit) {
     );
   if (!asset || !c.site?.page)
     return done(
-      'No capture for this record. Request supporting evidence before assessing the website.',
+      c.reputation.matches.length
+        ? 'Prioritize review of the public warning. Obtain a verified capture and check the listing before drawing conclusions.'
+        : 'No capture for this record. Request supporting evidence before assessing the website.',
     );
   if (asset.id !== row.id || (await tools.digest(asset.blob)) !== asset.hash)
     return done(
@@ -629,12 +652,22 @@ export function similarDomains(domain) {
 
 export const questions = [
   'Why this score?',
+  'Which database flagged this?',
   'Which complaints overlap?',
   'Who receives the payment?',
   'What should I verify next?',
 ];
 export function caseAnswer(input, c, index, review, changed) {
   const q = input.trim().toLowerCase();
+  if (/database|listed|warning list|blacklist|cert polska|register/.test(q)) {
+    return [
+      listName + ' · ' + c.reputation.status + '. ' + c.reputation.reason,
+      c.site?.why
+        ? 'Training register (simulated) · ' + c.site.why + '.'
+        : 'No separate training report.',
+      'Infrastructure · ' + c.id,
+    ];
+  }
   if (/who|beneficiary|payment|upi|recipient|payee/.test(q)) {
     const ids = c.ids.join(', ');
     return [

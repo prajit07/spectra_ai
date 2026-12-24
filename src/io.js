@@ -92,8 +92,31 @@ export function records(cases, reviews, monitor = {}) {
       'Website flag count': c.risk.hits.length,
       'Reviewed type': d?.category || '—',
       'Model score': c.model.confidence ?? '—',
-      'List status': c.site?.status || 'Unknown',
-      'List source': c.site ? 'Training register' : 'Unavailable',
+      'Public database': c.reputation.source,
+      'Database URL': c.reputation.sourceUrl,
+      'Public list status': c.reputation.status,
+      'Domains checked against list': c.reputation.fetchedAt
+        ? c.reputation.domains.join(', ')
+        : '',
+      'Public list reason': c.reputation.reason,
+      'Public list matches': c.reputation.matches
+        .map(
+          (m) =>
+            m.observed +
+            ' → ' +
+            m.listedDomain +
+            ' · ' +
+            m.kind +
+            ' · #' +
+            m.recordId +
+            ' · ' +
+            m.listedAt,
+        )
+        .join(' | '),
+      'List fetched (UTC)': c.reputation.fetchedAt || '',
+      'Training reason': c.site?.why || '',
+      'Training status': c.site?.status || 'Unknown',
+      'Training source': c.site ? 'Training register' : 'Unavailable',
       'Registration date': c.site?.created || '—',
       Hosting: c.site?.host || '—',
       IP: c.site?.ip || '—',

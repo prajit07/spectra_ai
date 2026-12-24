@@ -10,6 +10,13 @@ Open the app in a recent desktop Chromium browser. Use a window around 1366 × 7
 
 For a local fallback after installing dependencies, run `npm run build` and `npm run preview -- --host 127.0.0.1`. Leave that terminal running. Open the address printed in the terminal. This serves all scripts, fonts, recognition models and samples locally. Visit the local copy once before the meeting.
 
+## Show a real database check in 30 seconds
+
+1. In **Investigation**, point out the separate **CERT Polska Warning List** and **Training register** results. The fictional Northstar complaint has two earlier simulated reports. Its `.test` domain should have no public match.
+2. Open [Database check](https://spectra-ai-investigations.vercel.app/#database) and select **Show a listed example**. Point to the defanged name, register number and date. Add `demo.` before the displayed name to demonstrate parent-domain coverage without visiting a suspect site. This sandbox leaves the complaint untouched.
+3. Say “The browser checks the list locally. The record tells us which domain appeared in a public phishing and financial fraud warning list and when. It gives no individual account of the incident. We still need the original evidence.”
+4. If the source is unavailable, choose **Retry** on the investigation page. An outage leaves the public status unknown. Continue with the simulated register and explain the difference.
+
 ## Four-minute demonstration
 
 | Time | Show | Say |
@@ -38,7 +45,7 @@ For a local fallback after installing dependencies, run `npm run build` and `npm
 
 **Why are there several percentages?** Payment weights are 25 for reuse, 20 for a different destination, 15 for an unverified QR beneficiary and 20 for urgency. The two remaining checks add no points. Website weights are 25 for guaranteed returns, 20 for related complaints, 10 for recent registration, 15 for a register match and 20 for elevated payment risk. Credentials add zero. The classification model has its own uncalibrated output. None of these is a measured fraud probability.
 
-**What runs on Vercel?** Vercel hosts static assets. The browser processes inputs, builds the graph, runs OCR and generates files locally. Only interface preferences persist in local storage. Downloaded files remain on the operator's device. No live NCRP, bank, payment, blacklist, law-enforcement or web-capture system is connected. Do not upload real data.
+**What runs on Vercel?** Vercel hosts static assets and one read-only function that fetches the free [CERT Polska Warning List](https://cert.pl/lista-ostrzezen/). Every browser receives the same public list. Case details stay on the device. The browser processes inputs, builds the graph, runs OCR and generates files locally. Only interface preferences persist in local storage. Downloaded files remain on the operator's device. This Poland-focused feed cannot verify UPI details, social account ownership or Indian complaints. No live NCRP, bank, payment, law-enforcement or web-capture system is connected. Do not upload real data.
 
 **How can I prove it accepts an unseen complaint?** In **Import complaints**, download the synthetic sample CSV, choose it and open the result. A new ID links through orbit47. No snapshot is invented for the new domain. Restore the sample cases before repeating the main walkthrough.
 

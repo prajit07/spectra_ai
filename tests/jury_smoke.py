@@ -11,6 +11,18 @@ with sync_playwright() as p, TemporaryDirectory() as folder:
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda msg: print(msg.text[:220]) if msg.type == 'error' else None)
     page.set_default_timeout(40000)
+    # Offline fixtures keep this test deterministic. No network call uses a case value.
+    calls = []
+    def serve_list(route):
+        url = route.request.url.split('/api/warnings',1)[1]
+        calls.append(url)
+        if url == '?part=0':
+            route.fulfill(json=[['listed.example',71,1797597000000],['summit.test',72,1797597000000]],headers={'X-List-Version':'a'*64})
+        elif url == '':
+            route.fulfill(json={'source':'CERT Polska','count':2,'version':'a'*64,'parts':1,'fetchedAt':1797597000000})
+        else:
+            route.abort()
+    page.route('**/api/warnings*',serve_list)
     page.goto(sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:4173/', wait_until='networkidle')
 
     def click(name):
@@ -32,6 +44,15 @@ with sync_playwright() as p, TemporaryDirectory() as folder:
     contains('northstar-yield.test')
     assert page.locator('.ring strong').inner_text() == '90'
     assert not page.get_by_text('Draft notice').count()
+    contains('No listed domain or parent found')
+    click('Database check')
+    click('Show a listed example')
+    contains('record #71')
+    page.get_by_label('Domain or URL').fill('hxxps://pay[.]listed[.]example/pay')
+    contains('is a subdomain of listed[.]example')
+    assert calls == ['', '?part=0']
+    close()
+    assert page.locator('.ring strong').inner_text() == '90'
     # Social signals remain independent of the officer's notice decision.
     click('Social media')
     assert page.url.endswith('#social-media')
@@ -42,6 +63,9 @@ with sync_playwright() as p, TemporaryDirectory() as folder:
     page.get_by_label('Website', exact=True).fill('northstar.test')
     page.get_by_label('UPI ID', exact=True).fill('northstar@demo')
     contains('No mismatch found')
+    page.get_by_label('Website', exact=True).fill('listed.example')
+    contains('record #71')
+    assert json.loads(download('Export JSON').read_text())['publicWarningList']['matches'][0]['recordId']==71
     click('Reset')
     click('Screenshot analysis')
     page.locator('.sm-image img').wait_for()
@@ -49,6 +73,8 @@ with sync_playwright() as p, TemporaryDirectory() as folder:
     click('Analyze screenshot')
     contains('QR matches visible UPI', 40000)
     findings=json.loads(download('Export JSON').read_text())
+    assert findings['publicWarningList']['status']=='No match'
+    assert 'northstar-yield.test' in findings['publicWarningList']['domains']
     assert findings['fields']['handles']==['@northstar_desk']
     assert findings['fields']['upi']==['orbit47@demo']
     assert findings['fields']['qrId']=='orbit47@demo'
@@ -171,6 +197,16 @@ with sync_playwright() as p, TemporaryDirectory() as folder:
     demo = download('Download sample CSV')
     page.locator('dialog input[type=file]').set_input_files(demo)
     contains('NCRP-26055')
+    contains('record #72')
+    click('Run analysis')
+    contains('Prioritize review of the public warning')
+    assert 'record #72' in page.locator('dialog').inner_text()
+    click('View activity')
+    click('Complaint inbox')
+    click('Export')
+    assert '#72' in download('CSV').read_text(encoding='utf8')
+    close()
+    click('Investigation')
     click('Reset demo')
     click('Restore sample cases')
     for w, h in [(390, 844), (1280, 720), (1366, 768), (1440, 900)]:

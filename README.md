@@ -2,11 +2,11 @@
 
 **Investigate a complaint, find related reports and review the underlying evidence.**
 
-[Live demo](https://spectra-ai-investigations.vercel.app/) · [Social media simulation](https://spectra-ai-investigations.vercel.app/#social-media) · [Transaction tracking](https://spectra-ai-investigations.vercel.app/ledger/) · [Four-minute jury walkthrough](docs/JURY.md) · [Python transaction engine](spectra/transaction_graph/README.md) · [Ledger interface](frontend/README.md)
+[Live demo](https://spectra-ai-investigations.vercel.app/) · [Database check](https://spectra-ai-investigations.vercel.app/#database) · [Social media simulation](https://spectra-ai-investigations.vercel.app/#social-media) · [Transaction tracking](https://spectra-ai-investigations.vercel.app/ledger/) · [Four-minute jury walkthrough](docs/JURY.md) · [Python transaction engine](spectra/transaction_graph/README.md) · [Ledger interface](frontend/README.md)
 
 The working MVP starts on a fictional investment complaint. Follow `orbit47@demo` to two related complaints, compare website and payment risks, verify the image and record an officer decision. The **Demo guide** in the sidebar walks through the case. **Reset demo** restores all six samples.
 
-> **Synthetic demonstration only.** Never use real complaint data or evidence. This browser workspace has no access controls or persistent evidence storage. The prepared website captures, infrastructure records and monitoring changes are simulations. No payment, external site visit, live lookup, notice delivery or enforcement action is possible through this app.
+> **Synthetic demonstration only.** Never use real complaint data or evidence. This browser workspace has no access controls or persistent evidence storage. The prepared website captures, infrastructure records and monitoring changes are simulations. The public domain warning list is real. The app never requests a suspect website, makes a payment, sends a notice or takes enforcement action.
 
 ## Run the jury build
 
@@ -20,6 +20,16 @@ npm run dev
 For a local meeting backup, run `npm run build` followed by `npm run preview -- --host 127.0.0.1` and open the displayed local URL. The build copies five OCR datasets and the separate ledger into the static output. The trained data and scripts are served from the same origin. No API keys or model service are required.
 
 **Vercel** uses the repository root, Vite, `npm ci`, `npm run build` and `dist`. The root opens the investigation and `/ledger/` opens the separate transaction tracker. The Python engine runs separately on a local machine. Deployment configuration is in [vercel.json](vercel.json).
+
+## Public domain checks
+
+Open [Database check](https://spectra-ai-investigations.vercel.app/#database) and choose **Show a listed example**. This displays an active listing with dots replaced by `[.]`. It leaves your complaint unchanged. Enter a domain or URL to compare it locally. No website is opened.
+
+- The free [CERT Polska Warning List](https://cert.pl/lista-ostrzezen/) covers phishing and financial deception, with a focus on threats affecting Poland. The [v2 feed](https://hole.cert.pl/schema/certpl_lista_ostrzezen_api_v2.pdf) gives a domain, register ID and dates. A per-incident narrative is unavailable. The UI explains exactly which domain matched, how and when.
+- Every extracted complaint domain, profile website and domain read from screenshot text or a web QR code is compared in the browser. Exact matches take precedence over the nearest listed parent. A listed child never flags its parent or siblings. Profile and screenshot findings remain separate from the complaint until an investigator reviews the original evidence.
+- The complaint's configurable intelligence rule counts once, with a default weight of 15. **Risk breakdown**, **Activity**, **Ask SPECTRA** and CSV/XLSX show the evidence. Social media JSON contains the observed result. The demo register has its own label. A missing listing supplies no evidence of safety. If the source fails, the app reports **Unavailable** and offers **Retry**.
+- No case details are sent to the source. Vercel, Vite dev and preview serve `GET /api/warnings` and numbered parts from a single fixed public feed. The server caches a snapshot for up to five minutes. A visible tab checks every five minutes and reuses unchanged data. Version and row-count checks prevent partial results. Static hosting without the API leaves this check unavailable.
+- This list cannot establish account ownership, UPI beneficiary identity or Indian complaint history. It does not grant authority to issue notices or validate a screenshot. Verify the original evidence independently.
 
 ## Social media simulation
 
@@ -41,7 +51,8 @@ Open **Notices** to see which cases can be drafted. A confirmed category, verifi
 | --- | --- | --- |
 | Daily intake | CSV/XLSX first sheet, case and suspect fields, original narrative, defanged link normalization, deduplication by complaint ID | Up to 2,000 new synthetic rows and 5 MiB per file. The detail screen focuses on the first domain. |
 | Explainable classification | Local multilingual vocabulary, small Naive Bayes classifier, matched words, conditional evidence checks, structured case questions | No generative model. Scores are uncalibrated. Validate with representative multilingual data. |
-| Infrastructure correlation | Interactive graph, exact identifier matches, simple look-alike check against local fixtures, register status, IP, hosting, TLS, registration age | Historical and external intelligence is simulated. Shared hosting does not establish ownership. |
+| Infrastructure correlation | Interactive graph, exact identifier matches, simple look-alike check against local fixtures, register status, IP, hosting, TLS, registration age | DNS, TLS, hosting history and the training register are simulated. Shared hosting does not establish ownership. |
+| Public warning list | CERT Polska record, source, listing date, exact or parent match and scoring explanation | Limited regional coverage. A match requires independent review. |
 | Social media | Editable profile comparison, look-alike handles, local screenshot OCR, QR cross-checks, exact complaint links and JSON export | Synthetic profiles and posts. No social platform API, live monitoring or identity verification. |
 | Payment evidence | Local Tesseract.js OCR plus jsQR, inert UPI parsing, visible payment mode keywords, QR and text comparison | No beneficiary, merchant status or gateway authorization verification. |
 | Evidence | Synthetic PNG, SHA-256 digest and JSON manifest, simulated final URL and capture failures | Session integrity only. Real capture, signing, malware screening and access-controlled custody remain future work. |
@@ -261,7 +272,8 @@ The stack is proposed and subject to implementation testing, hardware constraint
 - [ ] Build controlled public-page evidence capture and domain enrichment.
 - [ ] Implement the Indian Payment Intelligence Engine.
 - [ ] Implement the local evidence vault, integrity checks and audit trail.
-- [ ] Add authorized blacklist connectors and configurable risk rules.
+- [x] Compare website domains against the public CERT Polska Warning List with a configurable match weight.
+- [ ] Add authorized regional intelligence connectors as access becomes available.
 - [ ] Implement agent orchestration and officer verification workflow.
 - [ ] Add persistent periodic monitoring and change detection.
 - [x] Implement consolidated exports and draft-notice generation.
