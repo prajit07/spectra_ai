@@ -152,6 +152,7 @@ function Indicators({ fields }) {
 const only = (items) => (items.length === 1 ? items[0] : '');
 const empty = { name: '', handle: '', domain: '', upi: '' };
 export default function SocialMedia({
+  attach,
   c,
   all,
   idx,
@@ -700,6 +701,22 @@ export default function SocialMedia({
                 ) : (
                   <>
                     <Indicators fields={fields} />
+                    <button
+                      className="btn"
+                      onClick={() =>
+                        attach({
+                          reference:
+                            'Screenshot ' + result.image.hash.slice(0, 12),
+                          hash: result.image.hash,
+                          excerpt: result.image.text.slice(0, 1500),
+                          visible: fields.upi.length === 1 ? fields.upi[0] : '',
+                          qr: fields.qrId || '',
+                        })
+                      }
+                    >
+                      Attach findings to {c.scope || c.domain || c.id} and
+                      reopen review
+                    </button>
                     <details>
                       <summary>Extracted text and QR</summary>
                       <pre>{result.image.text || 'No readable text'}</pre>

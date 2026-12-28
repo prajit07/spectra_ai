@@ -21,7 +21,11 @@ export default function Network({ item, all, inspect, T }) {
     .filter(Boolean);
   const related = siblings.find((c) => c.domain && c.domain !== domain);
   const account = ids[0];
-  const social = fields.handles[0] || fields.phone[0] || fields.email[0];
+  const social =
+    fields.accounts[0] ||
+    fields.handles[0] ||
+    fields.phone[0] ||
+    fields.email[0];
   const points = [],
     edges = [];
   function point(key, label, x, y, icon, kind, info, src) {

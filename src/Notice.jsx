@@ -217,7 +217,8 @@ export default function Notice({ c, review, evidence, log, drafts }) {
           ),
         );
         await output.querySelector('.headings img').decode();
-        if (viewer.current?.isConnected && output.childElementCount) window.print();
+        if (viewer.current?.isConnected && output.childElementCount)
+          window.print();
       }
       log(
         'Training draft export requested · ' + (docx ? 'DOCX' : 'Print / PDF'),
@@ -341,7 +342,8 @@ export default function Notice({ c, review, evidence, log, drafts }) {
           {panel === 2 && (
             <>
               <small>
-                Complaint {c.id} · {review.category}
+                Complaint {c.id} · {review.category} · {f.template} · Source{' '}
+                {f.evidenceRef}
               </small>
               {field('letter', 'Letter number', 'Reference', 55)}
               {field('date', 'Letter date', '', 10, 'date')}

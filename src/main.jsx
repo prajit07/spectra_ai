@@ -1,3 +1,12 @@
+import {
+  History,
+  Policy,
+  restore,
+  saveWorkspace,
+  metadata,
+} from './History.jsx';
+import { nextObservation } from './assessment.mjs';
+import { siteRows } from './engine.mjs';
 import { DatabaseCheck, WarningStrip, useWarningList } from './Warnings.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -188,7 +197,8 @@ function Risk({ c, T, open }) {
               {c.level} {c.level === 'Incomplete' ? 'coverage' : 'risk'}
             </div>
             <small>
-              {r.hits.length} of {r.available} checks flagged
+              {r.rules.length - r.available} unavailable · {r.hits.length} of{' '}
+              {r.available} checks flagged
             </small>
           </div>
         </div>
@@ -201,6 +211,10 @@ function Risk({ c, T, open }) {
             <i style={{ width: (p.value || 0) + '%' }} />
           </div>
         </div>
+        <small>
+          {p.available}/{p.rules.length} payment checks assessed · {r.available}
+          /{r.rules.length} website checks assessed
+        </small>
         <div className="signals">
           {[...p.hits, ...r.hits].slice(0, 3).map((h) => (
             <div key={h.id}>
@@ -302,6 +316,7 @@ function CaseTabs({ c, all, T, tab, select, go, open, review, events }) {
                       'Phone',
                       'Social handles',
                       'Payment links',
+                      'Platform accounts',
                     ][n]
                   }
                   value={values.join(' · ') || '—'}
@@ -316,8 +331,10 @@ function CaseTabs({ c, all, T, tab, select, go, open, review, events }) {
             )}
             <p>
               Detected in the original narrative and suspect fields. Defanged
-              URLs are normalized for comparison. The first reported domain
-              drives the detail view. No external requests are made.
+              URLs are normalized for comparison. This view covers the selected
+              website only. No suspect page is opened.
+              {c.multi &&
+                ' Other complaint-level details are unassigned. Record verified site details under Site history.'}
             </p>
           </>
         )}
@@ -332,13 +349,36 @@ function CaseTabs({ c, all, T, tab, select, go, open, review, events }) {
                 label="Payment identifiers"
                 value={c.ids.join(', ') || '—'}
               />
-              <Pair label="Gateway destination" value={s?.target} />
-              <Pair label="Beneficiary" value="Requires verification" />
+              <Pair
+                label="Gateway destination"
+                value={c.observation?.gateway || s?.target}
+              />
+              <Pair
+                label="Gateway provider"
+                value={c.observation?.provider || 'Unknown'}
+              />
+              <Pair
+                label="Beneficiary"
+                value={
+                  c.observation?.beneficiary
+                    ? c.observation.beneficiary + ' · unverified'
+                    : 'Requires verification'
+                }
+              />
               <Pair
                 label="Gateway authorization"
-                value="Requires verification"
+                value={
+                  c.observation?.answers?.unauthorised === true
+                    ? 'Reported unauthorised'
+                    : 'Requires verification'
+                }
               />
-              <Pair label="Anonymous transfer" value="Unknown" />
+              <Pair label="Anonymous transfer" value={c.anonymous} />
+              <Pair
+                label="Payment verification"
+                value={review?.paymentStatus || 'Pending'}
+              />
+              <Pair label="Suspicious payment" value={c.suspicious} />
             </div>
             <button className="textlink" onClick={() => open('Open evidence')}>
               <ScanText /> Inspect payment evidence
@@ -349,23 +389,56 @@ function CaseTabs({ c, all, T, tab, select, go, open, review, events }) {
           <>
             <div className="pairs">
               <Pair label="Source URL" value={c.url} />
-              <Pair label="Final URL" value={c.final} />
+              <Pair label="Final URL" value={c.observation?.final || c.final} />
               <Pair
                 label="IP · ASN"
-                value={s?.ip ? s.ip + ' · ' + s.asn : 'Unknown'}
+                value={
+                  [c.observation?.ip || s?.ip, c.observation?.asn || s?.asn]
+                    .filter(Boolean)
+                    .join(' · ') || 'Unknown'
+                }
               />
-              <Pair label="Hosting" value={s?.host} />
-              <Pair label="Registrar" value={s?.registrar} />
+              <Pair label="Hosting" value={c.observation?.host || s?.host} />
+              <Pair
+                label="Registrar"
+                value={c.observation?.registrar || s?.registrar}
+              />
               <Pair
                 label="Similar training names"
                 value={similarDomains(c.domain).join(', ') || '—'}
               />
-              <Pair label="Registration date" value={s?.created} />
+              <Pair
+                label="Registration date"
+                value={c.observation?.created || s?.created}
+              />
               <Pair
                 label="Age at capture"
                 value={c.age === null ? null : c.age + ' days'}
               />
-              <Pair label="TLS issuer" value={s?.tls} />
+              <Pair label="TLS issuer" value={c.observation?.tls || s?.tls} />
+              {[
+                'expiry',
+                'contact',
+                'legal',
+                'ns',
+                'mx',
+                'cdn',
+                'valid',
+                'redirects',
+                'status',
+                'title',
+                'captureTime',
+                'forms',
+                'elements',
+                'hash',
+                'ledger',
+              ].map((key) => (
+                <Pair
+                  key={key}
+                  label={metadata[key]}
+                  value={c.observation?.[key] || 'Unknown'}
+                />
+              ))}
               <Pair label="Training register" value={s?.status || 'Unknown'} />
             </div>
             <p>
@@ -411,6 +484,7 @@ function CaseTabs({ c, all, T, tab, select, go, open, review, events }) {
 function Review({ c, review, submit, T }) {
   const [status, setStatus] = useState(review?.status || 'Confirmed'),
     [category, setCategory] = useState(review?.category || c.model.name);
+  const [paymentStatus, decide] = useState(review?.paymentStatus || 'Pending');
   const [flags, setFlags] = useState(review?.flags || []),
     [name, setName] = useState(review?.reviewer || 'Demo officer'),
     [notes, setNotes] = useState(review?.notes || '');
@@ -424,6 +498,8 @@ function Review({ c, review, submit, T }) {
           status,
           category,
           flags,
+          paymentStatus,
+          policyVersion: c.policyVersion,
           reviewer: name.trim(),
           notes: notes.trim(),
           time: now(),
@@ -434,12 +510,13 @@ function Review({ c, review, submit, T }) {
         {c.id} · {c.model.name} · model score {show(c.model.confidence)}
         {c.model.confidence !== null ? '%' : ''}
         <br />
-        The officer owns the final decision. Changes stay in this session.
+        The officer owns the final decision. Use Site history to retain training
+        decisions.
       </div>
       <label>
         Classification
         <select value={category} onChange={(e) => setCategory(e.target.value)}>
-          {categories.map((t) => (
+          {[...categories, ...c.extraCategories].map((t) => (
             <option key={t}>{t}</option>
           ))}
         </select>
@@ -451,6 +528,14 @@ function Review({ c, review, submit, T }) {
             <option value={t} key={t}>
               {T(t)}
             </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Payment verification
+        <select value={paymentStatus} onChange={(e) => decide(e.target.value)}>
+          {['Pending', 'Confirmed', 'Rejected'].map((s) => (
+            <option key={s}>{s}</option>
           ))}
         </select>
       </label>
@@ -543,7 +628,7 @@ function Evidence({ c, asset, log, T }) {
             <Pair label="Capture result" value="HTTP 200 · simulated" />
             <Pair label="Capture timestamp" value={c.site.time} />
             <Pair label="Reported URL" value={c.url} />
-            <Pair label="Final URL" value={c.final} />
+            <Pair label="Final URL" value={c.observation?.final || c.final} />
           </div>
           <div className="hash">
             <b>SHA-256</b>
@@ -688,6 +773,7 @@ function Evidence({ c, asset, log, T }) {
   );
 }
 function Settings({ settings, apply, T }) {
+  const [resetKey, Reset] = useState(0);
   const [w, W] = useState(settings.weights),
     [limit, L] = useState(settings.threshold);
   return (
@@ -708,7 +794,9 @@ function Settings({ settings, apply, T }) {
       </label>
       {definitions.map(([key, label], i) => (
         <React.Fragment key={key}>
-          {i % 6 === 0 && <h3>{i === 0 ? 'Payment' : 'Website'}</h3>}
+          {[0, 6, 12, 28].includes(i) && (
+            <h3>{[0, 12].includes(i) ? 'Payment' : 'Website'}</h3>
+          )}
           <label className="between">
             {label}
             <input
@@ -727,20 +815,17 @@ function Settings({ settings, apply, T }) {
           onClick={() => {
             W(weights);
             L(70);
+            Reset((v) => v + 1);
           }}
         >
           {T('Reset')}
         </button>
-        <button
-          className="btn main"
-          disabled={Object.values(w).some(
-            (n) => n < 1 || n > 50 || !Number.isInteger(n),
-          )}
-          onClick={() => apply({ weights: w, threshold: limit })}
-        >
-          {T('Save')}
-        </button>
       </div>
+      <Policy
+        key={resetKey}
+        settings={resetKey ? {} : settings}
+        {...{ apply, w, limit }}
+      />
     </div>
   );
 }
@@ -758,19 +843,22 @@ function Breakdown({ c }) {
         <div key={name}>
           <h3>
             {name} ·{' '}
-            {r.max
+            {r.value !== null && r.max
               ? r.points + ' / ' + r.max + ' → ' + r.value + '%'
               : 'Unavailable'}
           </h3>
           <p>
-            {r.hits.length} of {r.available} checks flagged · unweighted{' '}
+            {r.rules.length - r.available} unavailable · {r.hits.length} of{' '}
+            {r.available} checks flagged · unweighted{' '}
             {r.percent === null ? '—' : r.percent + '%'}
           </p>
           {r.rules.map((rule) => (
             <div key={rule.id} className="line">
               <div>
                 <b>{rule.name}</b>
-                <small>{rule.reason}</small>
+                <small>
+                  {rule.hit == null ? 'Insufficient evidence' : rule.reason}
+                </small>
               </div>
               {pill(
                 rule.hit === null
@@ -852,6 +940,26 @@ function Brief({ c, idx, review, changed }) {
   );
 }
 function App() {
+  const [saved] = useState(restore);
+  const revision = useRef(saved?.revision);
+  const unchanged = useRef(saved);
+  const [enabled, toggle] = useState(!!saved),
+    [archiveError, reportError] = useState(''),
+    [history, remember] = useState(saved?.history || []);
+  const [shown, more] = useState(80);
+  const record = (id, kind, data, before) =>
+    remember((old) => [
+      ...old,
+      {
+        id,
+        kind,
+        data,
+        before,
+        scope: id === '*' ? undefined : cases.find((v) => v.id === id)?.scope,
+        at: now(),
+      },
+    ]);
+
   const [prefs, setPrefs] = useState(startPrefs),
     [os, S] = useState(matchMedia('(prefers-color-scheme: dark)').matches);
   const [page, Page] = useState(() =>
@@ -859,9 +967,9 @@ function App() {
         ? 'Social media'
         : 'Investigation',
     ),
-    [id, Id] = useState(SEED[0].id),
-    [cases, Cases] = useState(SEED),
-    [rules, Rules] = useState({ weights, threshold: 70 });
+    [id, Id] = useState(saved?.id || SEED[0].id),
+    [cases, Cases] = useState(saved?.cases || SEED),
+    [rules, Rules] = useState(saved?.rules || { weights, threshold: 70 });
   useEffect(() => {
     const path = window.location.pathname + window.location.search;
     if (page === 'Social media')
@@ -870,9 +978,9 @@ function App() {
       window.history.replaceState(null, '', path);
   }, [page]);
   const drafts = useRef(new WeakMap());
-  const [reviews, Reviews] = useState({}),
-    [events, Events] = useState({}),
-    [monitor, Mon] = useState({}),
+  const [reviews, Reviews] = useState(saved?.reviews || {}),
+    [events, Events] = useState(saved?.events || {}),
+    [monitor, Mon] = useState(saved?.monitor || {}),
     [panel, Panel] = useState(
       window.location.hash === '#database' ? 'Database check' : '',
     ),
@@ -882,7 +990,7 @@ function App() {
   const [run, Run] = useState(false),
     [entry, Entry] = useState([]),
     generation = useRef(0),
-    [timed, Timed] = useState(false),
+    [timed, Timed] = useState(saved?.timed || false),
     [asset, A] = useState(null),
     [error, Err] = useState(''),
     [nav, N] = useState(false),
@@ -897,10 +1005,48 @@ function App() {
     Mag('');
   };
   const { feed, refresh, current } = useWarningList();
+  useEffect(() => {
+    if (!enabled && !revision.current) return;
+    const state = {
+      enabled,
+      id,
+      cases,
+      rules,
+      history,
+      monitor,
+      reviews,
+      events,
+      timed,
+    };
+    if (Object.keys(state).every((k) => unchanged.current?.[k] === state[k]))
+      return;
+    try {
+      revision.current = saveWorkspace({
+        revision: revision.current,
+        ...state,
+      });
+      unchanged.current = state;
+      reportError('');
+    } catch {
+      reportError(
+        'Workspace not saved. Check browser storage or reload if another tab saved changes.',
+      );
+    }
+  }, [enabled, id, cases, rules, history, monitor, reviews, events, timed]);
+  const applyPolicy = (r) => {
+    const updated = { ...r, version: (rules.version || 1) + 1 };
+    record('*', 'Policy', updated, rules);
+    Rules(updated);
+    Reviews({});
+    log('Scoring policy changed · prior reviews cleared');
+    close();
+  };
   const idx = useMemo(() => buildIndex(cases), [cases]);
   const all = useMemo(
     () =>
-      cases.map((k) => analyze(k, idx, rules.weights, rules.threshold, feed)),
+      cases.map((k) =>
+        analyze(k, idx, rules.weights, rules.threshold, feed, rules),
+      ),
     [cases, rules, idx, feed],
   );
   const c = all.find((item) => item.id === id) || all[0],
@@ -1058,11 +1204,41 @@ function App() {
       if (token === generation.current) Run(false);
     }
   };
+  const saveObservation = (o) => {
+    const observation = nextObservation(c.observation, o, now());
+    record(c.id, 'Observation', observation);
+    const updated = cases.map((r) =>
+      r.id === c.id ? { ...r, observation } : r,
+    );
+    const newIndex = buildIndex(updated);
+    const affected = new Set([
+      c.id,
+      ...c.linked,
+      ...analyze(
+        updated.find((r) => r.id === c.id),
+        newIndex,
+      ).linked,
+    ]);
+    Cases(updated);
+    Reviews((prev) =>
+      Object.fromEntries(
+        Object.entries(prev).filter(([key]) => !affected.has(key)),
+      ),
+    );
+    log('Site evidence updated · previous approval cleared');
+    go(c.id, 'Payment');
+  };
   const watch = (key) => {
     const rec = all.find((k) => k.id === key);
     if (!rec.site?.changed || monitor[key]) return;
     if (key === c.id && ['Review case', 'Draft notice'].includes(panel))
       close();
+    record(key, 'Payment change', {
+      from: rec.site.upi,
+      to: rec.site.changed,
+      priorDecision: reviews[key],
+      baseline: rec.site.time,
+    });
     Mon((old) => ({ ...old, [key]: now() }));
     Reviews((old) => {
       const copy = { ...old };
@@ -1091,9 +1267,33 @@ function App() {
     Busy(true);
     Err('');
     try {
-      const rows = await importCases(file, cases);
-      if (rows.length + cases.length > 2006)
+      const input = await importCases(file, cases);
+      const fileHash = await sha(file);
+      const rows = siteRows(
+        input.map((c) => ({
+          ...c,
+          fileName: file.name,
+          fileHash,
+          importedAt: now(),
+        })),
+      );
+      if (
+        new Set([...rows, ...cases].map((r) => r.id)).size !==
+        rows.length + cases.length
+      )
+        throw Error('Duplicate site assessment ID.');
+      if (
+        input.length + new Set(cases.map((r) => r.parent || r.id)).size >
+          2006 ||
+        rows.length + cases.length > 5006
+      )
         throw Error('The demo supports 2,000 imported complaints per session.');
+      record('*', 'Import', {
+        file: file.name,
+        fileHash,
+        complaints: input.length,
+        sites: rows.length,
+      });
       Cases([...rows, ...cases]);
       Reviews({});
       go(rows[0].id, 'Indicators');
@@ -1102,6 +1302,7 @@ function App() {
         rows[0].id,
       );
     } catch (e) {
+      record('*', 'Rejected import', { file: file.name, reason: e.message });
       Err(e.message || 'Import failed. Check your file.');
     } finally {
       Busy(false);
@@ -1120,6 +1321,8 @@ function App() {
     Timed(false);
     Q('');
     Cases(SEED);
+    remember([]);
+    toggle(false);
     Mon({});
     Events({});
     Reviews({});
@@ -1341,6 +1544,9 @@ function App() {
           )}
           {page === 'Social media' ? (
             <SocialMedia
+              attach={(value) =>
+                saveObservation({ ...c.observation, ...value })
+              }
               key={c.id}
               {...{ c, all, idx, go, log, T, feed, refresh }}
               selectCase={Id}
@@ -1371,6 +1577,9 @@ function App() {
                   </div>
                 </div>
                 <div className="flex actions">
+                  <button className="btn" onClick={() => open('Site history')}>
+                    Site history
+                  </button>
                   {draftEnabled ? (
                     <button
                       className="btn"
@@ -1398,6 +1607,60 @@ function App() {
                   </button>
                 </div>
               </div>
+              {archiveError && (
+                <p role="alert" className="error">
+                  {archiveError}
+                </p>
+              )}
+              {c.parent && (
+                <div className="hint">
+                  Complaint {c.parent} · {c.scope || 'No website'} ·{' '}
+                  {c.websiteType} · {c.observation?.state || 'New'}{' '}
+                  {c.multi && (
+                    <label>
+                      {' '}
+                      Website assessment
+                      <select
+                        aria-label="Website assessment"
+                        value={c.id}
+                        onChange={(e) => go(e.target.value)}
+                      >
+                        {all
+                          .filter((v) => v.parent === c.parent)
+                          .map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.scope}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+              )}
+              {c.unassignedVoucher && (
+                <div className="hint">
+                  Gift card request in the complaint. Verify which website
+                  requested it before assigning the finding.
+                </div>
+              )}
+              {c.localSources.length > 0 && (
+                <div className="hint">
+                  Local list match · {c.localSources.join(', ')}
+                </div>
+              )}
+              {Object.keys(c.observation?.changes || {}).length > 0 && (
+                <div className="hint">
+                  Changed since previous observation ·{' '}
+                  {Object.keys(c.observation.changes).join(', ')} · Check Site
+                  history
+                </div>
+              )}
+              {c.observation && (
+                <div className="hint">
+                  Evidence · {c.observation.reference} · {c.observation.at} ·
+                  Check the latest source before confirming.
+                </div>
+              )}
               {monitor[id] && (
                 <div className="hint">
                   Monitoring detected a new payment ID · {c.site.changed}. This
@@ -1504,7 +1767,7 @@ function App() {
                     />
                   </label>
                 </div>
-                {relevant.slice(0, 80).map((v) => (
+                {relevant.slice(0, shown).map((v) => (
                   <div className="listrow" key={v.id}>
                     <div>
                       <button className="textlink" onClick={() => go(v.id)}>
@@ -1631,10 +1894,11 @@ function App() {
                     )}
                   </div>
                 ))}
-                {relevant.length > 80 && (
+                {relevant.length > shown && (
                   <p>
-                    Showing the first 80 records. Use search to narrow the
-                    results.
+                    <button className="btn" onClick={() => more(shown + 80)}>
+                      Show more assessments
+                    </button>
                   </p>
                 )}
                 {!relevant.length && <p>No matching complaints</p>}
@@ -1643,7 +1907,8 @@ function App() {
           )}
           <footer>
             <span>
-              <LockKeyhole /> Session only · Synthetic records
+              <LockKeyhole /> {enabled ? 'Local archive' : 'Session only'} ·
+              Synthetic records
             </span>
             <button
               className="textlink"
@@ -1656,6 +1921,14 @@ function App() {
       </div>
       {panel && (
         <Dialog key={panel} title={T(panel)} close={close} T={T}>
+          {panel === 'Site history' && (
+            <History
+              {...{ c, history, enabled, toggle, rules }}
+              error={archiveError}
+              save={saveObservation}
+              rollback={applyPolicy}
+            />
+          )}
           {panel === 'Database check' && (
             <DatabaseCheck
               {...{ feed, refresh, T }}
@@ -1740,6 +2013,14 @@ function App() {
             <Review
               {...{ c, review, T }}
               submit={(d) => {
+                record(c.id, 'Decision', {
+                  ...d,
+                  domain: c.domain,
+                  source: c.observation?.reference,
+                  hash: evidence?.hash,
+                  website: c.risk.value,
+                  payment: c.payment.value,
+                });
                 Reviews({ ...reviews, [c.id]: d });
                 log(
                   d.status +
@@ -1836,8 +2117,9 @@ function App() {
           {panel === 'Import complaints' && (
             <div className="stack">
               <div className="hint">
-                Use synthetic data only. Imports stay in memory and refresh
-                clears them. Recalculating links clears existing decisions.
+                Use synthetic data only. Imports are temporary unless you enable
+                storage in Site history. Recalculating links clears existing
+                decisions.
               </div>
               <p>
                 CSV or XLSX · up to 2,000 rows and 5 MiB. Include Complaint ID,
@@ -1870,23 +2152,17 @@ function App() {
                   disabled={busy}
                   type="file"
                   accept=".csv,.xlsx"
-                  onChange={(e) => load(e.target.files?.[0])}
+                  onChange={(e) => {
+                    load(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
                 />
               </label>
               {busy && <p>Reading records…</p>}
             </div>
           )}
           {panel === 'Risk settings' && (
-            <Settings
-              settings={rules}
-              apply={(r) => {
-                Rules(r);
-                Reviews({});
-                log('Scoring policy changed · prior reviews cleared');
-                close();
-              }}
-              T={T}
-            />
+            <Settings settings={rules} apply={applyPolicy} T={T} />
           )}
           {panel === 'Export' && (
             <div className="stack">
@@ -1942,7 +2218,8 @@ function App() {
             <div className="stack">
               <p>
                 Discard all imported complaints, decisions, rule changes and
-                simulated monitoring events for this session?
+                simulated monitoring events and the saved training workspace on
+                this device?
               </p>
               <button className="btn main" onClick={reset}>
                 Restore sample cases

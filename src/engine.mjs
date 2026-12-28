@@ -1,3 +1,14 @@
+import {
+  sharedHost,
+  account,
+  splitSites,
+  signals,
+  extra,
+  checks,
+  webChecks,
+  purpose,
+} from './assessment.mjs';
+export const siteRows = (rows) => splitSites(rows, extract);
 import { hostOf, lookupDomains, listName } from './warnings.mjs';
 
 // Fictional, deterministic fixtures. Reserved DNS suffixes and documentation addresses only.
@@ -63,6 +74,7 @@ export const sites = {
     type: 'Investment fraud',
     time: '2026-12-18T09:46:00+05:30',
     qr: true,
+    beneficiaryUnknown: true,
     changed: 'orbit52@demo',
   },
   'bluepeak.test': {
@@ -82,6 +94,7 @@ export const sites = {
     type: 'Investment fraud',
     time: '2026-12-17T13:17:00+05:30',
     qr: true,
+    beneficiaryUnknown: true,
   },
   'hirelane.test': {
     title: 'Hirelane',
@@ -193,7 +206,21 @@ export const definitions = [
     'An OTP or password is requested in the text.',
   ],
 ];
+for (const [key, name, w] of extra) {
+  weights[key] = w;
+  definitions.push([key, name, name]);
+}
 const training = {
+  'Loan fraud': [
+    'loan lender credit lending processing disbursal கடன் ऋण రుణం വായ്പ',
+  ],
+  'Shopping fraud': [
+    'shopping seller order undelivered product parcel missing ecommerce purchase refund goods',
+  ],
+  Impersonation: [
+    'impersonation pretending clone lookalike imitation posing impersonating போலி',
+  ],
+
   'Investment fraud': [
     'trading returns profit portfolio investment deposit withdrawal guaranteed stock trading activation returns',
     'லாபம் முதலீடு लाभ निवेश లాభం നിക്ഷേപം',
@@ -210,13 +237,7 @@ const training = {
     'store order delivery confirmation receipt shipped parcel bookshop customer support regular order confirmed',
   ],
 };
-export const categories = [
-  ...Object.keys(training),
-  'Shopping fraud',
-  'Loan fraud',
-  'Impersonation',
-  'Other / undetermined',
-];
+export const categories = [...Object.keys(training), 'Other / undetermined'];
 const tokens = (s) => s.toLowerCase().match(/[\p{Letter}\p{Mark}]+/gu) || [];
 const corpus = Object.entries(training).map(([name, docs]) => [
   name,
@@ -285,12 +306,13 @@ export function extract(text) {
     ),
   );
   const phone = unique(normalized.match(/(?:\+91[ -]?)?\b[6-9]\d{9}\b/g) || []);
-  return { urls, domains, upi, email, phone, handles, payLinks };
+  const accounts = unique(urls.map(account).filter(Boolean));
+  return { urls, domains, upi, email, phone, handles, payLinks, accounts };
 }
 export function parseRows(rows, prior = []) {
   if (!rows.length || rows.length > 2000)
     throw Error('Use 1–2,000 synthetic complaint rows per import.');
-  const seen = new Set(prior.map((c) => c.id));
+  const seen = new Set(prior.flatMap((c) => [c.id, c.parent]));
   return rows.map((row, i) => {
     const fields = Object.entries(row).map(([k, v]) => [
       k.toLowerCase().replace(/[^a-z0-9]/g, ''),
@@ -341,10 +363,24 @@ export function buildIndex(cases) {
   const map = new Map(),
     facts = new Map();
   for (const c of cases) {
-    const fields = extract(c.text + ' ' + c.suspect);
+    const base = c.scoped || extract(c.text + ' ' + c.suspect);
+    const fields = {
+      ...base,
+      upi: unique([
+        ...base.upi,
+        ...extract(
+          [
+            c.observation?.excerpt,
+            c.observation?.visible,
+            c.observation?.qr,
+          ].join(' '),
+        ).upi,
+      ]),
+    };
     facts.set(c.id, fields);
     for (const key of [
-      ...fields.domains,
+      ...fields.domains.filter((d) => !sharedHost(d)),
+      ...fields.accounts,
       ...fields.upi,
       ...fields.phone,
       ...fields.handles,
@@ -354,16 +390,23 @@ export function buildIndex(cases) {
       map.get(key).add(c.id);
     }
   }
-  return { map, facts };
+  return {
+    map,
+    facts,
+    parents: new Map(cases.map((c) => [c.id, c.parent || c.id])),
+  };
 }
-function score(flags, start, end, config) {
-  const rules = definitions.slice(start, end).map(([id, name, reason]) => ({
-    id,
-    name,
-    reason,
-    hit: flags[id],
-    weight: config[id],
-  }));
+function score(flags, start, end, config, additions) {
+  const rules = definitions
+    .slice(start, end)
+    .concat(additions)
+    .map(([id, name, reason]) => ({
+      id,
+      name,
+      reason,
+      hit: flags[id],
+      weight: config[id] ?? weights[id],
+    }));
   const available = rules.filter((r) => typeof r.hit === 'boolean');
   const hits = available.filter((r) => r.hit);
   const points = hits.reduce((s, r) => s + r.weight, 0),
@@ -380,24 +423,55 @@ function score(flags, start, end, config) {
     max,
   };
 }
-export function analyze(c, index, config = weights, threshold = 70, feed) {
+export function analyze(
+  c,
+  index,
+  config = weights,
+  threshold = 70,
+  feed,
+  policy = {},
+) {
   const fields = index.facts.get(c.id),
     domain = fields.domains[0];
   const site =
     c.source === 'Demo' && Object.hasOwn(sites, domain) ? sites[domain] : null;
+  const o = c.observation || {};
   const html = site?.page,
     pay = !!site?.upi;
   const ids = unique([...fields.upi, ...(pay ? [site.upi] : [])]);
   const linked = unique(
     [
-      ...fields.domains,
+      ...fields.domains.filter((d) => !sharedHost(d)),
+      ...fields.accounts,
       ...ids,
       ...fields.handles,
       ...fields.phone,
       ...fields.email,
     ].flatMap((k) => [...(index.map.get(k) || [])]),
-  ).filter((v) => v !== c.id);
-  const area = [c.text, html].join(' ');
+  ).filter((v) => v !== c.id && index.parents.get(v) !== (c.parent || c.id));
+  const area = [
+    c.multi ? '' : c.text + ' ' + (c.suspect || ''),
+    html,
+    o.excerpt,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const policyHits = (policy.rules || []).map((r, i) => ({
+    ...r,
+    key: 'user' + i,
+  }));
+  const config2 = { ...config };
+  const more = (kind, arr) => [
+    ...arr.map(([k, n]) => [
+      k,
+      n,
+      o.answers?.[k] != null ? 'Analyst observation · ' + o.reference : n,
+    ]),
+    ...policyHits
+      .filter((r) => r.kind === kind)
+      .map((r) => [r.key, r.name, 'Text contains “' + r.term + '”']),
+  ];
+
   const modes = unique([...(ids.length ? ['UPI'] : []), ...paymentModes(area)]);
   const age = site?.created
     ? Math.floor((Date.parse(site.time) - Date.parse(site.created)) / 86400000)
@@ -405,13 +479,31 @@ export function analyze(c, index, config = weights, threshold = 70, feed) {
   const reputation = lookupDomains(fields.domains, feed);
   const publicHit = reputation.status === 'Listed';
   const flags = {
-    repeat: ids.length ? ids.some((v) => index.map.get(v)?.size > 1) : null,
+    repeat: ids.length
+      ? ids.some((v) =>
+          [...(index.map.get(v) || [])].some(
+            (id) => index.parents.get(id) !== (c.parent || c.id),
+          ),
+        )
+      : null,
+    ...signals(area, o, policy, domain),
     external: pay ? !!site.target : null,
-    qr: pay ? !!site.qr : null,
+    qr: o.answers?.qr ?? (pay ? (site.beneficiaryUnknown ?? false) : null),
     urgency: pay ? /\b(now|today)\b/i.test(html) : null,
     multiple: pay ? ids.length > 1 : null,
-    crypto: pay ? /crypto(?:currency)? only/i.test(html) : null,
-    claims: html ? /guaranteed.*(?:profit|returns)/i.test(html) : null,
+    crypto:
+      /(?:crypto(?:currency)?|bitcoin|usdt)[ -]only|only (?:crypto(?:currency)?|bitcoin|usdt)\b/i.test(
+        area,
+      )
+        ? true
+        : pay
+          ? false
+          : null,
+    claims: /guaranteed.*(?:profit|returns)/i.test(area)
+      ? true
+      : html
+        ? false
+        : null,
     reports: linked.length > 0,
     young: age === null ? null : age < 30,
     listed: publicHit
@@ -419,12 +511,28 @@ export function analyze(c, index, config = weights, threshold = 70, feed) {
       : site && site.status !== 'Unknown'
         ? ['Reported', 'Confirmed blacklisted'].includes(site.status)
         : null,
-    credentials: /\b(otp|password)\b/i.test(area),
+    credentials: area ? /\b(otp|password)\b/i.test(area) : null,
   };
-  const payment = score(flags, 0, 6, config);
+  for (const r of policyHits) {
+    config2[r.key] = r.weight;
+    flags[r.key] = area
+      ? area.toLowerCase().includes(r.term.toLowerCase())
+      : null;
+  }
+  const payment = score(flags, 0, 6, config2, more('payment', checks));
+  if (!html && payment.available < 3 && !payment.hits.length)
+    payment.value = null;
+
   flags.payment =
     pay && payment.value !== null ? payment.value >= threshold : null;
-  const risk = score(flags, 6, 12, config);
+  const risk = score(flags, 6, 12, config2, more('website', webChecks));
+  if (!html && risk.available < 3 && !risk.hits.length) risk.value = null;
+  const localSources =
+    policy.sources?.filter((v) => v.domain === domain).map((v) => v.source) ||
+    [];
+  if (localSources.length)
+    risk.rules.find((r) => r.id === 'watchlist').reason =
+      'Listed by ' + localSources.join(', ');
   const rule = risk.rules.find((r) => r.id === 'listed');
   if (publicHit) {
     rule.name = 'CERT Polska domain match';
@@ -436,15 +544,23 @@ export function analyze(c, index, config = weights, threshold = 70, feed) {
     rule.name = listName;
     rule.reason = reputation.reason;
   }
-  const model = predict(area);
+  const match = policy.categories?.find((r) =>
+    area.toLowerCase().includes(r.term.toLowerCase()),
+  );
+  const model = match
+    ? { name: match.name, matched: [match.term], confidence: null }
+    : predict(area);
+  if (model.confidence !== null && model.confidence < 50)
+    model.name = 'Other / undetermined';
+
   const level =
     risk.value === null || risk.available < 3 || !html
       ? 'Incomplete'
-      : risk.value >= 95
+      : risk.value >= (policy.critical ?? 95)
         ? 'Critical'
         : risk.value >= threshold
           ? 'High'
-          : risk.value >= 40
+          : risk.value >= (policy.medium ?? 40)
             ? 'Medium'
             : 'Low';
   const url = fields.urls[0] || '—',
@@ -453,6 +569,17 @@ export function analyze(c, index, config = weights, threshold = 70, feed) {
       : '—';
   const trace = [
     ['Intake', c.source + ' · ' + c.id],
+    ...(c.observation
+      ? [['Evidence', c.observation.reference + ' · ' + c.observation.at]]
+      : []),
+    ...(c.multi
+      ? [
+          [
+            'Scope',
+            'Individual site. Unassigned narrative details are excluded from scoring.',
+          ],
+        ]
+      : []),
     [
       'Extraction',
       Object.values(fields).flat().length +
@@ -472,13 +599,15 @@ export function analyze(c, index, config = weights, threshold = 70, feed) {
     ],
     [listName, reputation.reason],
     ...(site?.why ? [['Training register (simulation)', site.why]] : []),
-    ['Payment', pay ? ids.join(' · ') : 'No captured payment details'],
+    ['Payment', ids.length ? ids.join(' · ') : 'No captured payment details'],
     [
       'Classification',
       model.name +
         ' · ' +
         (model.confidence === null
-          ? 'no matching terms'
+          ? match
+            ? 'local policy · ' + match.term
+            : 'no matching terms'
           : model.confidence + '% model score'),
     ],
     ['Review', 'Officer decision required'],
@@ -486,6 +615,20 @@ export function analyze(c, index, config = weights, threshold = 70, feed) {
   return {
     ...c,
     domain,
+    anonymous:
+      flags.anonymous == null ? 'Unknown' : flags.anonymous ? 'Yes' : 'No',
+    suspicious: payment.hits.length
+      ? 'Yes'
+      : payment.available === payment.rules.length
+        ? 'No'
+        : 'Unknown',
+    websiteType: site?.kind || purpose(area),
+    policyVersion: policy.version || 1,
+    localSources,
+    unassignedVoucher: !!(
+      c.multi && signals(c.text + ' ' + c.suspect, {}, {}, '').voucher
+    ),
+    extraCategories: policy.categories?.map((v) => v.name) || [],
     fields,
     reputation,
     site,
@@ -511,6 +654,7 @@ export async function investigate(row, index, settings, asset, tools, emit) {
     settings.weights,
     settings.threshold,
     settings.feed,
+    settings,
   );
   const record = (name, detail) => emit([name, detail]);
   const done = (detail) => {
@@ -600,7 +744,7 @@ export function eligibleForDraft(c, review, hash) {
     review.reviewer?.trim() &&
     review.notes?.trim() &&
     !['Benign', 'Other / undetermined'].includes(review.category) &&
-    categories.includes(review.category) &&
+    [...categories, ...(c.extraCategories || [])].includes(review.category) &&
     review.flags?.length &&
     review.flags.every((name) =>
       [...c.risk.hits, ...c.payment.hits].some((h) => h.name === name),
@@ -617,7 +761,7 @@ export function paymentModes(text) {
     ['Net banking', /net ?banking/i],
     ['Wallet', /\bwallet\b/i],
     ['Virtual assets', /\b(?:crypto(?:currency)?|bitcoin|usdt)\b/i],
-    ['Gift card', /gift (?:card|voucher)/i],
+    ['Gift card', /gift[ -]?cards?|vouchers?/i],
   ]
     .filter(([, pattern]) => pattern.test(text))
     .map(([label]) => label);
@@ -688,7 +832,8 @@ export function caseAnswer(input, c, index, review, changed) {
     const shared = [
       ...new Set([
         ...c.ids,
-        ...c.fields.domains,
+        ...c.fields.domains.filter((d) => !sharedHost(d)),
+        ...c.fields.accounts,
         ...c.fields.handles,
         ...c.fields.email,
         ...c.fields.phone,

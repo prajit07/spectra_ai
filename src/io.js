@@ -70,21 +70,90 @@ export async function workbook(rows, name) {
 }
 export function records(cases, reviews, monitor = {}) {
   return cases.map((c) => {
-    const d = reviews[c.id];
+    const d = reviews[c.id],
+      o = c.observation || {};
+    const listed =
+      c.reputation.status === 'Listed' || c.localSources.length > 0;
+
     return {
-      'Complaint ID': c.id,
+      'Complaint ID': c.parent || c.id,
+      'Assessment ID': c.id,
+      'Source file': c.fileName || c.source,
+      'Import SHA-256': c.fileHash || '',
+      'Source date': c.date,
+      'Imported at': c.importedAt || '',
+      'Original narrative': c.text,
+      'Suspect details': c.suspect || '',
+      'Unassigned complaint warning': c.unassignedVoucher
+        ? 'Verify gift card request'
+        : '',
+      'Payment flag percentage': c.payment.percent ?? '—',
+      'Payment applicable checks': c.payment.available,
+      'Changes since previous observation': JSON.stringify(o.changes || {}),
+      'Payment ID changes': o.paymentChanges ?? '',
+      ...Object.fromEntries(
+        [
+          'asn',
+          'cdn',
+          'ns',
+          'mx',
+          'registrar',
+          'expiry',
+          'contact',
+          'legal',
+          'tls',
+          'valid',
+          'redirects',
+          'forms',
+          'elements',
+          'ledger',
+        ].map((k) => [k, o[k] || 'Unknown']),
+      ),
+      'Local status': o.state || c.site?.status || 'Unknown',
+      'Blacklist status':
+        listed || o.state === 'Blacklisted'
+          ? 'Yes'
+          : c.reputation.status === 'No match'
+            ? 'No match in checked source'
+            : 'Unknown',
+      'Blacklist source':
+        [
+          ...c.localSources,
+          ...(c.reputation.status === 'Listed' ? [c.reputation.source] : []),
+          ...(o.state === 'Blacklisted' ? [o.reference] : []),
+        ].join(', ') || '—',
+      'Policy version': c.policyVersion,
+      'Observation reference': o.reference || '',
+      'Observation details': c.observation ? JSON.stringify(o) : '',
+      'Website coverage': c.risk.available + '/' + c.risk.rules.length,
+      'Payment coverage': c.payment.available + '/' + c.payment.rules.length,
+      'Payment verification': d?.paymentStatus || 'Pending',
+      'Payment reasons': c.payment.hits.map((v) => v.reason).join(' | '),
+      'Website reasons': c.risk.hits.map((v) => v.reason).join(' | '),
+      'Gateway domain': o.gateway || c.site?.target || 'Unknown',
+      'Gateway authorisation': o.answers?.unauthorised
+        ? 'Reported unauthorised'
+        : 'Requires verification',
+      'Beneficiary visibility': o.beneficiary
+        ? 'Visible, unverified'
+        : 'Unknown',
+      'Source SHA-256': o.hash || '',
+      'Assessment date': d?.time || '',
+      'Platform accounts': c.fields.accounts.join(', '),
       URL: c.url,
-      'Final URL': c.final,
+      'Final URL': o.final || c.final,
       Domain: c.domain || '—',
-      'Website type': c.site?.kind || 'Unknown',
-      'Website name': c.site?.title || 'Unknown',
+      'Website type': c.websiteType,
+      'Website name': o.title || c.site?.title || 'Unknown',
       'AI fraud type': c.model.name,
       'Domain age in days': c.age ?? 'Unknown',
       'Related complaints': c.linked.join(', '),
       'Reported URLs': c.fields.urls.join(' '),
       'All domains': c.fields.domains.join(' '),
       'Capture status':
-        c.site?.denied || (c.site?.page ? 'Simulated HTTP 200' : 'No snapshot'),
+        o.status ||
+        c.site?.denied ||
+        (c.site?.page ? 'Simulated HTTP 200' : 'No snapshot'),
       'Original UPI': c.site?.upi || '',
       'Updated UPI': monitor[c.id] ? c.site?.changed : '',
       'Change detected': monitor[c.id] || '',
@@ -117,14 +186,14 @@ export function records(cases, reviews, monitor = {}) {
       'Training reason': c.site?.why || '',
       'Training status': c.site?.status || 'Unknown',
       'Training source': c.site ? 'Training register' : 'Unavailable',
-      'Registration date': c.site?.created || '—',
-      Hosting: c.site?.host || '—',
-      IP: c.site?.ip || '—',
+      'Registration date': o.created || c.site?.created || '—',
+      Hosting: o.host || c.site?.host || '—',
+      IP: o.ip || c.site?.ip || '—',
       'Payment mode': c.modes.join(', ') || 'Unknown',
-      'Payment gateway': c.site?.target || 'Unknown',
+      'Payment gateway': o.provider || 'Unknown',
       'Payment IDs': c.ids.join(', '),
-      'Anonymous transfer': 'Unknown',
-      'Suspicious payment': c.payment.hits.length ? 'Review' : 'Unknown',
+      'Anonymous transfer': c.anonymous,
+      'Suspicious payment': c.suspicious,
       'Payment flags': c.payment.hits.map((h) => h.name).join(', '),
       'Payment score': c.payment.value ?? '—',
       'Website flags': c.risk.hits.map((h) => h.name).join(', '),
@@ -132,8 +201,12 @@ export function records(cases, reviews, monitor = {}) {
       'Flag percentage': c.risk.percent ?? '—',
       'Website score': c.risk.value ?? '—',
       Priority: c.level,
-      'Evidence available': c.site?.page ? 'Synthetic capture' : 'No',
-      'Capture time': c.site?.time || '—',
+      'Evidence available': o.reference
+        ? 'Observation reference'
+        : c.site?.page
+          ? 'Synthetic capture'
+          : 'No',
+      'Capture time': o.captureTime || c.site?.time || '—',
       Verification: d?.status || 'Pending',
       Remarks: d?.notes || '',
       'Verified flags': d?.flags.join(', ') || '',

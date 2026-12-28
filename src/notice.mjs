@@ -13,6 +13,28 @@ export const recipientSample = {
   to: 'c/o Trust & Safety, Legal Policy\n100 Example Street\nChennai, Tamil Nadu 600000',
   attention: 'Law Enforcement Response Team',
 };
+export function templateFor(category) {
+  const templates = {
+    'Investment fraud':
+      'Review the reported return claims and investment payment instructions.',
+    'Recruitment fraud':
+      'Review the reported job advertisement and recruitment fee request.',
+    'Shopping fraud':
+      'Review the seller listing and the reported order or delivery discrepancy.',
+    'Loan fraud':
+      'Review the loan offer and any advance processing fee request.',
+    Impersonation:
+      'Compare the reported account with the claimed identity and its contact details.',
+    Phishing:
+      'Review the reported identity claims and requests for sensitive information.',
+  };
+  return {
+    version: 'TRAINING-v2',
+    text: Object.hasOwn(templates, category)
+      ? templates[category]
+      : 'Examine the specific conduct documented by the reviewing officer.',
+  };
+}
 export function initialNotice(c, r) {
   const date = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',
@@ -39,7 +61,9 @@ export function initialNotice(c, r) {
       c.domain,
     action:
       'Please review the listed content, preserve relevant records and report the outcome to the issuing office. Identify any additional information required for your review.',
-    grounds: r.notes,
+    grounds: templateFor(r.category).text + ' ' + r.notes,
+    template: templateFor(r.category).version,
+    evidenceRef: c.observation?.reference || c.id,
     links: [...new Set([c.url, c.final].filter((s) => s && s !== '—'))].map(
       (url) => ({ url, remark: 'Review reported content' }),
     ),
@@ -68,6 +92,8 @@ export function ready(form) {
     'subject',
     'date',
     'grounds',
+    'template',
+    'evidenceRef',
     'action',
   ];
   return (

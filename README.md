@@ -37,7 +37,7 @@ Open **Social media** or select a contact in the investigation graph and choose 
 
 In **Screenshot analysis**, use the training post or choose **Upload screenshot** for a synthetic PNG, JPEG or WebP up to 8 MiB and 16 megapixels. Select an OCR language and choose **Analyze screenshot**. Local OCR reads text and the QR decoder independently extracts the payment ID. Inspect the raw output and the exact complaint matches before using **Compare extracted profile**. Ambiguous values stay blank. **Export JSON** saves the current result locally. The image and its analysis clear when you leave this workspace or change complaints.
 
-The reference directory, profiles and posts are fictional. The comparison uses string similarity and field agreement. Post wording checks are English-language heuristics. OCR can misread punctuation and digits. Matching identifiers and QR codes do not establish fraud or ownership. Social findings cannot change a case decision or unlock a notice.
+The reference directory, profiles and posts are fictional. The comparison uses string similarity and field agreement. Post wording checks are English-language heuristics. OCR can misread punctuation and digits. Matching identifiers and QR codes do not establish fraud or ownership. Attaching screenshot findings reopens the selected review. A profile match cannot authorise a notice.
 
 ## Transaction tracking and notices
 
@@ -49,19 +49,45 @@ Open **Notices** to see which cases can be drafted. A confirmed category, verifi
 
 | Investigator need | Working demonstration | Boundary for operational use |
 | --- | --- | --- |
-| Daily intake | CSV/XLSX first sheet, case and suspect fields, original narrative, defanged link normalization, deduplication by complaint ID | Up to 2,000 new synthetic rows and 5 MiB per file. The detail screen focuses on the first domain. |
+| Daily intake | CSV/XLSX first sheet, case and suspect fields, original narrative, defanged link normalization, deduplication by complaint ID | Up to 2,000 new synthetic rows and 5 MiB per file. Each host or supported platform account gets a review. Up to 40 per complaint and 5,000 imported assessments per workspace. |
 | Explainable classification | Local multilingual vocabulary, small Naive Bayes classifier, matched words, conditional evidence checks, structured case questions | No generative model. Scores are uncalibrated. Validate with representative multilingual data. |
 | Infrastructure correlation | Interactive graph, exact identifier matches, simple look-alike check against local fixtures, register status, IP, hosting, TLS, registration age | DNS, TLS, hosting history and the training register are simulated. Shared hosting does not establish ownership. |
 | Public warning list | CERT Polska record, source, listing date, exact or parent match and scoring explanation | Limited regional coverage. A match requires independent review. |
 | Social media | Editable profile comparison, look-alike handles, local screenshot OCR, QR cross-checks, exact complaint links and JSON export | Synthetic profiles and posts. No social platform API, live monitoring or identity verification. |
 | Payment evidence | Local Tesseract.js OCR plus jsQR, inert UPI parsing, visible payment mode keywords, QR and text comparison | No beneficiary, merchant status or gateway authorization verification. |
 | Evidence | Synthetic PNG, SHA-256 digest and JSON manifest, simulated final URL and capture failures | Session integrity only. Real capture, signing, malware screening and access-controlled custody remain future work. |
-| Prioritization | Twelve configurable checks, separate weighted scores, coverage and flag percentages | Rule weights and thresholds require validation. Missing evidence is labelled. |
-| Officer oversight | Modify, confirm, defer or reject. Confirmed supported observations and remarks gate a training DOCX or print/PDF draft. CSV and XLSX reporting. | Decisions stay in memory. No legal action, automatic blocking or delivery. |
+| Prioritization | 34 configurable checks, including 16 payment indicators that use text, observations or both, separate weighted scores, coverage and flag percentages | Rule weights and thresholds require validation. Missing evidence is labelled. |
+| Officer oversight | Modify, confirm, defer or reject. Confirmed supported observations and remarks gate a training DOCX or print/PDF draft. CSV and XLSX reporting. | Optional browser storage for synthetic work. No legal action, automatic blocking or delivery. |
 | Change tracking | Manual replay or 30-second tab timer over prepared changes, invalidated decisions, exportable changes | No live network monitoring or persistent scheduler. |
 | Access and scale | Five interface languages for core controls, system/light/dark, reading magnifier and text controls. Python graph supports 100,000 transfers per case. | Technical explanations and guided text remain in English. The Python service and complaint workflow run independently. |
 
-Use **Import complaints → Download sample CSV** to test the schema. Include `Complaint ID`, `Crime Additional Information`, optional `Suspect Details` and `Date`. Imports and policy edits recalculate results and clear prior reviews. Reloading clears all case work. Preferences stay on the device.
+Use **Import complaints → Download sample CSV** to test the schema. Include `Complaint ID`, `Crime Additional Information`, optional `Suspect Details` and `Date`. Imports and policy edits recalculate results and clear prior reviews. Reloading clears case work unless local retention is enabled. Preferences stay on the device.
+
+## Test the review workflow
+
+1. Import the sample below as UTF-8 CSV. The first complaint produces two independent assessments. Its gift-card request stays with the complaint until an officer records the relevant website. The two Telegram channels should have no connection from the platform alone.
+
+   ```csv
+   Complaint ID,Crime Additional Information
+   TRAIN-1,See alpha.test/offer or beta.test/pay and send a gift card.
+   TRAIN-2,Contact https://t.me/alpha_training
+   TRAIN-3,Contact https://t.me/beta_training
+   ```
+
+2. Open **Site history** on alpha.test. Enable **Remember training workspace** only on a private browser profile using fictional information. Enter a source reference and record a printed ID of `pay1@demo` and QR ID of `other@demo`. Confirm the observed conflict under **Review case**, add remarks and reload. Change the printed ID to `pay2@demo` with a new source reference. The old decision remains in history and the current review is pending. Changes to related identifiers can also reopen linked records.
+3. Export the complaint inbox and inspect the assessment IDs, coverage, unweighted percentages, source details and separate review states. Site history also exports revisions. Import is atomic. If a row fails, correct it and retry the file. Existing IDs cannot overwrite earlier complaints. Record corrections through a new observation. Imports retain a filename and digest, so keep the original training file separately.
+4. In scoring settings, try the policy below. Saving changes the policy version and clears active decisions. Use **Reapply previous policy** in Site history to revert. This is a local demonstration without administrator approval or access enforcement.
+
+   ```text
+   source|Training register|alpha.test
+   category|Refund fraud|refund fee
+   payment|Advance fee|pay first|12
+   website|Misleading promotion|instant doubling|15
+   ```
+
+A positive signal is a review lead. For example, conflicting printed and decoded IDs do not establish who owns either account. Unavailable checks are excluded from the denominator. With fewer than three assessed checks and no hits on an imported record, the score is withheld. Imported websites remain incomplete without a prepared capture. Most business, identity and gateway checks require a referenced human observation. No automated bank lookup is performed.
+
+Optional storage is plaintext browser localStorage, subject to quota and removal. Watch for save errors. A second tab cannot silently replace a newer saved revision. Turn off retention to remove the saved copy. Image bytes, original spreadsheets, officer drafts and signing keys are never archived here. The history is editable by anyone with device access. Operational use still requires authenticated roles, protected retention, signed evidence, validated multilingual extraction, authorised integrations and a background scheduler.
 
 ## Verification
 
@@ -72,7 +98,7 @@ node tests/ui_unit.cjs
 python -m unittest discover -s tests -v
 ```
 
-The optional browser test uses Python Playwright. Install it with `python -m pip install playwright` and `python -m playwright install chromium`. With `npm run preview` running in a separate terminal, run `python tests/jury_smoke.py http://127.0.0.1:4173/`. Use `py` in place of `python` on Windows if appropriate.
+The optional browser test uses Python Playwright. Install it with `python -m pip install playwright` and `python -m playwright install chromium`. With `npm run preview` running in a separate terminal, run `python tests/jury_smoke.py http://127.0.0.1:4173/`. Also run `python tests/site_smoke.py http://127.0.0.1:4173/` for the new workflow. Use `py` in place of `python` on Windows if appropriate.
 
 ## Proposed operational architecture
 
